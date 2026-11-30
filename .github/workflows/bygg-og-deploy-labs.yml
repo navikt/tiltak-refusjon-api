@@ -59,7 +59,7 @@ jobs:
           persist-credentials: false
 
       - name: Deploy til gcp
-        uses: nais/deploy/actions/deploy@v2
+        uses: nais/deploy/actions/deploy@v3
         env:
           CLUSTER: dev-gcp
           RESOURCE: .nais/dev-gcp-labs.yml

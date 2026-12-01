@@ -16,7 +16,7 @@ Appen henter data fra Inntektskomponenten, sokos-kontoregister, arbeidsgiver-alt
 
 ## Kjøre lokalt
 
-Du trenger Java 21 og Maven.
+Du trenger Java 25 og Maven.
 
 Start `LokalTiltakRefusjonApplication` i `src/test/kotlin/no/nav/arbeidsgiver/tiltakrefusjon/`. Den bruker H2 i minnet, WireMock for eksterne tjenester og laster testdata ved oppstart. Appen svarer på `http://localhost:8081`.
 

@@ -4,7 +4,7 @@
 
 ## Tech stack
 
-Kotlin, Spring Boot 4, Java 21, Maven, Spring Data JPA, PostgreSQL with Flyway, Kafka, token-support, Unleash, Nais (GCP).
+Kotlin, Spring Boot 4, Java 25, Maven, Spring Data JPA, PostgreSQL with Flyway, Kafka, token-support, Unleash, Nais (GCP).
 
 ## Before committing
 

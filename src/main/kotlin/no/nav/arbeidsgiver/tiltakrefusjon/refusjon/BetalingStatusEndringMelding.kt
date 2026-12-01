@@ -14,7 +14,7 @@ data class BetalingStatusEndringMelding(
     val avregningsdato: LocalDate?
     ){
     fun erUtbetalt():Boolean{
-        return BetalingStatus.UTBETALT.equals(status)
+        return BetalingStatus.UTBETALT == status
     }
 
     fun erForRefusjon() = refusjonId != null

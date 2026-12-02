@@ -27,7 +27,7 @@ class RefusjonsberegningSteps {
 
     @Gitt("følgende opplysninger om inntekt")
     fun gitt(tabell: DataTable) {
-        inntekstlinjer = tabell.asMaps().map { map: MutableMap<String, String> ->
+        inntekstlinjer = tabell.asMaps().map { map ->
             Inntektslinje(
                 map["inntektType"]!!,
                 map["beskrivelse"]!!,

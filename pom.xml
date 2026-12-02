@@ -15,7 +15,7 @@
     <properties>
         <java.version>21</java.version>
         <kotlin.version>2.4.21</kotlin.version>
-        <cucumber.version>7.15.0</cucumber.version>
+        <cucumber.version>8.1.0</cucumber.version>
         <token-support.version>6.0.12</token-support.version>
         <postgres.version>42.7.15</postgres.version>
         <nocommons.version>0.17.0</nocommons.version>

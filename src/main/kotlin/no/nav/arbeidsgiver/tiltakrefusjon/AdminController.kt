@@ -1,7 +1,7 @@
 package no.nav.arbeidsgiver.tiltakrefusjon
 
-import no.nav.arbeidsgiver.tiltakrefusjon.automatisk_utbetaling.AutomatiskInnsendingService
 import no.nav.arbeidsgiver.tiltakrefusjon.antivirus.AntivirusClient
+import no.nav.arbeidsgiver.tiltakrefusjon.automatisk_utbetaling.AutomatiskInnsendingService
 import no.nav.arbeidsgiver.tiltakrefusjon.autorisering.ADMIN_BRUKER
 import no.nav.arbeidsgiver.tiltakrefusjon.autorisering.SYSTEM_BRUKER
 import no.nav.arbeidsgiver.tiltakrefusjon.grunnbelop.GrunnbelopService
@@ -20,15 +20,16 @@ import no.nav.arbeidsgiver.tiltakrefusjon.refusjon.events.RefusjonUtgått
 import no.nav.arbeidsgiver.tiltakrefusjon.tilskuddsperiode.MidlerFrigjortÅrsak
 import no.nav.arbeidsgiver.tiltakrefusjon.tilskuddsperiode.TilskuddsperiodeForkortetMelding
 import no.nav.arbeidsgiver.tiltakrefusjon.tilskuddsperiode.TilskuddsperiodeGodkjentMelding
+import no.nav.arbeidsgiver.tiltakrefusjon.varsling.VarslingService
 import no.nav.security.token.support.core.api.ProtectedWithClaims
 import org.slf4j.LoggerFactory
 import org.springframework.core.io.ClassPathResource
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.data.repository.findByIdOrNull
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.ResponseEntity.ok
-import org.springframework.http.HttpStatus
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -54,6 +55,7 @@ class AdminController(
     private val grunnbelopService: GrunnbelopService,
     private val statusJobb: StatusJobb,
     private val antivirusClient: AntivirusClient,
+    private val varslingService: VarslingService?,
 ) {
     val logger = LoggerFactory.getLogger(javaClass)
 
@@ -182,6 +184,13 @@ class AdminController(
         } else {
             ResponseEntity.badRequest().body("Refusjon er ikke utgått!")
         }
+    }
+
+    @PostMapping("resend-klar-varsel")
+    fun resendKlarVarsel(@RequestParam dryRun: Boolean = false): ResponseEntity<List<String>> {
+        logger.info("Bruker AdminController for å sende KLAR-varsel på nytt (dryRun={})", dryRun)
+        val service = varslingService ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
+        return ok(service.resendKlarVarsel(dryRun))
     }
 
     @GetMapping("hent-refusjoner-med-status-sendt")

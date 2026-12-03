@@ -47,13 +47,6 @@ Content-Type: application/json
   "refusjonId": "<REFUSJON_ID"
 }
 
-### Send KLAR-varsel på nytt
-# Sender KLAR-varsel på nytt for refusjoner som er klar for innsending, ikke åpnet av arbeidsgiver,
-# har fått KLAR-varsel, men ikke revarsel. VTAO og mentor er unntatt.
-# Kjør med dryRun=true først for å se hvilke refusjoner som blir varslet. Returnerer refusjons-id-ene.
-POST http://localhost:12345/internal/admin/resend-klar-varsel?dryRun=true
-Authorization: Bearer {{token}}
-
 ### Test antivirus
 POST http://localhost:12345/internal/admin/antivirus-test
 Authorization: Bearer {{token}}

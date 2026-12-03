@@ -58,22 +58,6 @@ class VarslingService(
         logger.info("Cron jobb ferdig kjørt. Sendt ${antallSendteVarsler} varsler")
     }
 
-    /**
-     * Sender KLAR-varsel på nytt for refusjoner som har fått KLAR-varsel, men ikke revarsel, og som arbeidsgiver ikke har åpnet.
-     * Returnerer id-ene det ble (eller ville blitt, ved dryRun) sendt varsel for.
-     */
-    fun resendKlarVarsel(dryRun: Boolean): List<String> {
-        val refusjoner = refusjonRepository.hentUåpnedeRefusjonerMedKlarVarselUtenRevarsel()
-            .filter { !it.tiltakstype().utbetalesAutomatisk() }
-        logger.info("Fant {} refusjoner som skal få KLAR-varsel på nytt (dryRun={})", refusjoner.size, dryRun)
-        if (!dryRun) {
-            refusjoner.forEach {
-                sendVarsel(it, VarselType.KLAR)
-            }
-        }
-        return refusjoner.map { it.id }
-    }
-
     fun dagerSidenForrigeVarsel(varslinger: List<Varsling>): Long {
         val nyesteVarsling = varslinger.maxByOrNull { it.varselTidspunkt } ?: return Long.MAX_VALUE
         return Duration.between(nyesteVarsling.varselTidspunkt, Now.localDateTime()).toDays()

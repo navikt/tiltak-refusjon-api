@@ -186,13 +186,6 @@ class AdminController(
         }
     }
 
-    @PostMapping("resend-klar-varsel")
-    fun resendKlarVarsel(@RequestParam dryRun: Boolean = false): ResponseEntity<List<String>> {
-        logger.info("Bruker AdminController for å sende KLAR-varsel på nytt (dryRun={})", dryRun)
-        val service = varslingService ?: return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
-        return ok(service.resendKlarVarsel(dryRun))
-    }
-
     @GetMapping("hent-refusjoner-med-status-sendt")
     fun hentRefusjonerMedStatusSendtKrav() = refusjonRepository.findAllByStatus(RefusjonStatus.SENDT_KRAV)
 

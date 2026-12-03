@@ -103,13 +103,4 @@ interface RefusjonRepository : JpaRepository<Refusjon, String> {
         periodeSlutt: LocalDate
     ): List<Refusjon>
 
-    @Query("""
-        select r from Refusjon r
-        where r.status = 'KLAR_FOR_INNSENDING'
-          and r.åpnetFørsteGang is null
-          and not exists (select 1 from Varsling v where v.refusjonId = r.id and v.varselType = 'REVARSEL')
-          and exists (select 1 from Varsling v where v.refusjonId = r.id and v.varselType = 'KLAR')
-    """)
-    fun hentUåpnedeRefusjonerMedKlarVarselUtenRevarsel(): List<Refusjon>
-
 }

@@ -1,16 +1,10 @@
 package no.nav.arbeidsgiver.tiltakrefusjon.inntekt
 
-import tools.jackson.databind.ObjectMapper
+import no.nav.arbeidsgiver.tiltakrefusjon.medFellesOppsett
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.test.context.ActiveProfiles
 import org.springframework.http.MediaType
 import org.springframework.test.web.client.ExpectedCount.once
 import org.springframework.test.web.client.MockRestServiceServer
@@ -19,34 +13,29 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPat
 import org.springframework.test.web.client.match.MockRestRequestMatchers.method
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
+import tools.jackson.module.kotlin.jacksonMapperBuilder
+import java.net.URI
 import java.time.LocalDate
 
-@SpringBootTest(
-    properties = [
-        "tiltak-refusjon.inntektskomponenten.uri=http://localhost:8090/inntektskomponenten",
-        "tiltak-refusjon.inntektskomponenten.fake=false"
-    ]
-)
-@ActiveProfiles("local")
-@AutoConfigureMockMvc
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class InntektskomponentServiceImplTest {
-    @Autowired
-    @Qualifier("ikompRestTemplate")
-    lateinit var ikompRestTemplate: RestTemplate
+    private val objectMapper = jacksonMapperBuilder().medFellesOppsett().build()
 
-    @Autowired
-    lateinit var objectMapper: ObjectMapper
-
-    @Autowired
-    lateinit var inntektskomponentService: InntektskomponentService
-
+    private lateinit var inntektskomponentService: InntektskomponentService
     private lateinit var server: MockRestServiceServer
 
     @BeforeEach
     fun setUp() {
-        server = MockRestServiceServer.bindTo(ikompRestTemplate).ignoreExpectOrder(true).build()
+        val restClientBuilder = RestClient.builder()
+        server = MockRestServiceServer.bindTo(restClientBuilder).ignoreExpectOrder(true).build()
+        inntektskomponentService = InntektskomponentServiceImpl(
+            InntektskomponentProperties(
+                uri = URI("http://localhost:8090/inntektskomponenten"),
+                filter = "8-28",
+                consumerId = "tiltak-refusjon-api",
+            ),
+            restClientBuilder.build()
+        )
     }
 
     @Test

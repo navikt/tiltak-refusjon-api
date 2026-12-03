@@ -18,7 +18,7 @@ import tools.jackson.module.kotlin.jacksonMapperBuilder
 
 /**
  * Felles Jackson 3-oppsett. Spring Boot bygger JsonMapper-bønnen som brukes av Spring MVC,
- * RestTemplate og Kafka-lytterne, og denne klassen justerer den.
+ * RestClient og Kafka-lytterne, og denne klassen justerer den.
  */
 @Configuration
 class JsonConfiguration {

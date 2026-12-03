@@ -6,14 +6,14 @@ import no.nav.arbeidsgiver.tiltakrefusjon.utils.flatUtHierarki
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestTemplate
-import org.springframework.web.client.postForObject
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 
 @Service
 class AltinnTilgangsstyringService(
     val altinnTilgangsstyringProperties: AltinnTilgangsstyringProperties,
-    @Qualifier("påVegneAvArbeidsgiverAltinn3RestTemplate")
-    val restTemplateAltinn3: RestTemplate
+    @Qualifier("påVegneAvArbeidsgiverAltinn3RestClient")
+    val restClientAltinn3: RestClient
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val ALTINN_2_ADRESSESPERRE = "${altinnTilgangsstyringProperties.adressesperreServiceCode}:${altinnTilgangsstyringProperties.adressesperreServiceEdition}"
@@ -36,10 +36,11 @@ class AltinnTilgangsstyringService(
 
     fun kallAltinn3(altinnTilgangerRequest: AltinnTilgangerRequest): List<AltinnTilgang> {
         val response = try {
-            restTemplateAltinn3.postForObject<AltinnTilgangerResponse>(
-                altinnTilgangsstyringProperties.arbeidsgiverAltinnTilgangerUri,
-                altinnTilgangerRequest
-            )?.hierarki ?: emptyList()
+            restClientAltinn3.post()
+                .uri(altinnTilgangsstyringProperties.arbeidsgiverAltinnTilgangerUri)
+                .body(altinnTilgangerRequest)
+                .retrieve()
+                .body<AltinnTilgangerResponse>()?.hierarki ?: emptyList()
         } catch (exception: RuntimeException) {
             logger.error("Feil ved henting av Altinn-tilganger fra arbeidsgiver-altinn-tilganger", exception)
             throw FeilkodeException(Feilkode.ALTINN)

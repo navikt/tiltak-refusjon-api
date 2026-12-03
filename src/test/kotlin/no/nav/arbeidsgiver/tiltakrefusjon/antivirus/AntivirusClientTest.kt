@@ -188,15 +188,16 @@ class AntivirusClientTest {
         catchThrowable { client.skann(byteArrayOf(0x41)) } as SkannefeilException
 
     private fun fixture(): Fixture {
-        val restTemplate = AntivirusConfiguration().antivirusRestTemplate()
+        val restClientBuilder = AntivirusConfiguration().antivirusRestClientBuilder()
+        val server = MockRestServiceServer.bindTo(restClientBuilder).build()
         val meterRegistry = SimpleMeterRegistry()
         return Fixture(
             client = AntivirusClient(
                 URI(SCAN_URI),
-                restTemplate,
+                restClientBuilder.build(),
                 meterRegistry
             ),
-            server = MockRestServiceServer.bindTo(restTemplate).build(),
+            server = server,
             meterRegistry = meterRegistry
         )
     }

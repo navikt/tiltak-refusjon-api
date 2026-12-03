@@ -30,7 +30,7 @@ import org.springframework.test.web.client.MockRestServiceServer
 import org.springframework.test.web.client.match.MockRestRequestMatchers.method
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 import java.net.URI
 import java.util.Optional
 
@@ -49,8 +49,8 @@ class ArbeidsgiverRefusjonControllerTest {
     }
 
     private fun lagInnloggetArbeidsgiver(refusjon: Refusjon?): InnloggetArbeidsgiver {
-        val restTemplate = RestTemplate()
-        val server = MockRestServiceServer.bindTo(restTemplate).build()
+        val restClientBuilder = RestClient.builder()
+        val server = MockRestServiceServer.bindTo(restClientBuilder).build()
         repeat(2) {
             server.expect(requestTo("http://localhost/altinn-tilganger"))
                 .andExpect(method(HttpMethod.POST))
@@ -67,7 +67,7 @@ class ArbeidsgiverRefusjonControllerTest {
                 adressesperreServiceCode = 5516,
                 adressesperreServiceEdition = 7,
             ),
-            restTemplate
+            restClientBuilder.build()
         )
         val refusjonRepository = mock<RefusjonRepository>()
         whenever(refusjonRepository.findById(anyString())).thenReturn(Optional.ofNullable(refusjon))

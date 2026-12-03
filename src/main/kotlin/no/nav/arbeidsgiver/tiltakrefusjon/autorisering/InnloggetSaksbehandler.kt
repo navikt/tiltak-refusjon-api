@@ -88,7 +88,7 @@ data class InnloggetSaksbehandler(
                 )
             } else if (queryParametre.avtaleNr != null) {
                 refusjonRepository.findAllByRefusjonsgrunnlag_Tilskuddsgrunnlag_AvtaleNrAndStatusInAndRefusjonsgrunnlag_Tilskuddsgrunnlag_TiltakstypeIn(
-                    queryParametre.avtaleNr!!,
+                    queryParametre.avtaleNr,
                     statuser,
                     tiltakstyper,
                     pageable

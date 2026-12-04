@@ -54,4 +54,24 @@ class KontoregisterServiceImplTest {
         assertThat(kontonr).isNull()
         server.verify()
     }
+
+    @Test
+    fun `kall som feiler med serverfeil returnerer null`() {
+        val restClientBuilder = RestClient.builder()
+        val server = MockRestServiceServer.bindTo(restClientBuilder).build()
+        val properties = KontoregisterProperties(
+            uri = URI("http://localhost:8090/kontoregister/api/v1/hent-kontonummer-for-organisasjon"),
+            consumerId = "tiltak-refusjon-api",
+        )
+        val service = KontoregisterServiceImpl(properties, restClientBuilder.build())
+
+        server.expect(requestTo("http://localhost:8090/kontoregister/api/v1/hent-kontonummer-for-organisasjon/111234567"))
+            .andExpect(method(HttpMethod.GET))
+            .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR))
+
+        val kontonr = service.hentBankkontonummer("111234567")
+
+        assertThat(kontonr).isNull()
+        server.verify()
+    }
 }

@@ -14,7 +14,7 @@
 
     <properties>
         <java.version>25</java.version>
-        <kotlin.version>2.4.21</kotlin.version>
+        <kotlin.version>2.5.0</kotlin.version>
         <cucumber.version>8.1.0</cucumber.version>
         <token-support.version>6.0.12</token-support.version>
         <postgres.version>42.7.15</postgres.version>
@@ -242,7 +242,7 @@
                         <plugin>spring</plugin>
                         <plugin>jpa</plugin>
                     </compilerPlugins>
-                    <languageVersion>2.3</languageVersion>
+                    <languageVersion>2.5</languageVersion>
                 </configuration>
                 <dependencies>
                     <dependency>

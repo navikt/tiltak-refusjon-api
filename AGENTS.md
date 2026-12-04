@@ -41,7 +41,7 @@ Any role-based hiding in the frontends is not a security control. The checks abo
 
 ## Setup & Local Development
 
-Requirements: Java 21 and Maven. There is no Maven wrapper.
+Requirements: Java 25 and Maven. There is no Maven wrapper.
 
 Dependencies come from Maven Central and Nav's GitHub package mirror (`https://github-package-registry-mirror.gc.nav.no/cached/maven-release`, configured in `pom.xml`). No credentials are needed.
 
@@ -132,7 +132,7 @@ Use the existing solution. Do not add a parallel variant.
 - **Migrations:** Flyway in `src/main/resources/db/migration/`, named `V<next number>__<description>.sql`. Never edit an existing migration. Production runs PostgreSQL 16, tests run H2 in PostgreSQL mode, so the SQL must work in both.
 - **Kafka:** topic names in `Topics.kt`. Producers listen to domain events with `@TransactionalEventListener` so messages are sent only after commit. Consumers take a `String` and parse with the shared `ObjectMapper`. Kafka beans are guarded by `@ConditionalOnProperty("tiltak-refusjon.kafka.enabled")`. Outgoing messages use `JsonConfiguration.kafkaJsonMapper`, which writes dates as numbers to keep the contract with consumers.
 - **JSON:** Jackson 3 (`tools.jackson`). Shared setup in `JsonConfiguration.medFellesOppsett()`, which accepts property names starting with æ, ø or å.
-- **Outgoing HTTP:** `RestTemplate` beans in `SecurityClientConfiguration` add tokens through token-support client registrations in `application-<env>.yml`. In other profiles they have no token.
+- **Outgoing HTTP:** `RestClient` beans in `SecurityClientConfiguration` add tokens through token-support client registrations in `application-<env>.yml`. In other profiles they have no token.
 - **External services with a fake:** select by `@ConditionalOnProperty("tiltak-refusjon.<service>.fake")` or `@Profile`. Add a fake and a WireMock mapping when adding an integration.
 - **Feature toggles:** Unleash via `FeatureToggleService.isEnabled(feature, innloggetBruker)`. Toggles live in the `team-tiltak` Unleash instance.
 - **Audit logging:** annotate endpoints that return personal data with `@AuditLogging("<description>")`.

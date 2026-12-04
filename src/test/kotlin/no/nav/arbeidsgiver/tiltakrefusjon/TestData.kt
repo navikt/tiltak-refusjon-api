@@ -523,6 +523,41 @@ fun refusjoner(): List<Refusjon> {
     )
 }
 
+fun refusjonerMedFeiletUtbetaling(): List<Refusjon> {
+    val periode = YearMonth.from(Now.localDate()).minusMonths(1)
+    val periodeStart = periode.atDay(1)
+    val periodeSlutt = periode.atEndOfMonth()
+    val bedriftNr = "999999999"
+
+    return listOf(
+        Triple("25515104456", "Aina", "Utbetaling Feilet"),
+        Triple("25522617728", "Birk", "Utbetaling Feilet"),
+        Triple("07049223188", "Cora", "Utbetaling Feilet")
+    ).mapIndexed { index, (deltakerFnr, fornavn, etternavn) ->
+        Refusjon(
+            tilskuddsgrunnlag = etTilskuddsgrunnlag(Tiltakstype.MIDLERTIDIG_LONNSTILSKUDD).copy(
+                avtaleNr = 7001 + index,
+                veilederNavIdent = "Z123456",
+                deltakerFnr = deltakerFnr,
+                bedriftNr = bedriftNr,
+                deltakerFornavn = fornavn,
+                deltakerEtternavn = etternavn,
+                tilskuddFom = periodeStart,
+                tilskuddTom = periodeSlutt
+            ),
+            bedriftNr = bedriftNr,
+            deltakerFnr = deltakerFnr
+        ).also {
+            it.medInntektsgrunnlag(måned = periode)
+            it.medBedriftKontonummer()
+            it.medSvarPåInntekter()
+            it.medBeregning()
+            it.medSendtKravFraArbeidsgiver()
+            it.utbetalingMislykket()
+        }
+    }
+}
+
 private fun Refusjon.medSvarPåInntekter(): Refusjon {
     this.endreBruttolønn(true, null)
     return this

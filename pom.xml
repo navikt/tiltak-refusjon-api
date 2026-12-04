@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.1</version>
+        <version>4.2.0</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>no.nav.arbeidsgiver</groupId>
@@ -13,14 +13,14 @@
     <version>1.0.0-SNAPSHOT</version>
 
     <properties>
-        <java.version>21</java.version>
-        <kotlin.version>2.2.0</kotlin.version>
-        <cucumber.version>7.15.0</cucumber.version>
+        <java.version>25</java.version>
+        <kotlin.version>2.5.0</kotlin.version>
+        <cucumber.version>8.1.0</cucumber.version>
         <token-support.version>6.0.12</token-support.version>
-        <postgres.version>42.7.12</postgres.version>
+        <postgres.version>42.7.15</postgres.version>
         <nocommons.version>0.17.0</nocommons.version>
-        <shedlock.version>7.7.0</shedlock.version>
-        <mockito-kotlin.version>5.4.0</mockito-kotlin.version>
+        <shedlock.version>7.12.0</shedlock.version>
+        <mockito-kotlin.version>6.4.0</mockito-kotlin.version>
     </properties>
 
     <repositories>
@@ -190,7 +190,7 @@
         <dependency>
             <groupId>de.huxhorn.sulky</groupId>
             <artifactId>de.huxhorn.sulky.ulid</artifactId>
-            <version>8.2.0</version>
+            <version>8.3.0</version>
         </dependency>
 
         <dependency>
@@ -201,7 +201,7 @@
         <dependency>
             <groupId>io.getunleash</groupId>
             <artifactId>unleash-client-java</artifactId>
-            <version>12.0.1</version>
+            <version>12.3.2</version>
         </dependency>
 
         <dependency>
@@ -237,7 +237,7 @@
                         <plugin>spring</plugin>
                         <plugin>jpa</plugin>
                     </compilerPlugins>
-                    <languageVersion>2.2</languageVersion>
+                    <languageVersion>2.5</languageVersion>
                 </configuration>
                 <dependencies>
                     <dependency>
@@ -253,9 +253,28 @@
                 </dependencies>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- Laster Mockito som agent ved oppstart, siden JDK 21+ advarer mot dynamisk lasting av agenter -->
+                    <argLine>-javaagent:${org.mockito:mockito-core:jar}</argLine>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>org.cyclonedx</groupId>
                 <artifactId>cyclonedx-maven-plugin</artifactId>
-                <version>2.8.0</version>
+                <version>2.9.3</version>
                 <executions>
                     <execution>
                         <phase>package</phase>

@@ -24,5 +24,4 @@ class RefusjonRepositoryTest(
             refusjonRepository.findAllByRefusjonsgrunnlag_Tilskuddsgrunnlag_TilskuddsperiodeId(id).elementAtOrNull(0) ?: fail("Fant ikke refusjon");
         assertThat(lagretRefusjon).isEqualTo(refusjon)
     }
-
 }

@@ -5,7 +5,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
@@ -18,7 +17,7 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.request
 import org.springframework.test.web.client.response.MockRestResponseCreators.withServerError
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.HttpServerErrorException
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 import java.util.concurrent.TimeUnit
 
 @SpringJUnitConfig(GrunnbelopClientTest.RetryTestConfiguration::class)
@@ -29,21 +28,24 @@ class GrunnbelopClientTest {
     @Import(GrunnbelopClient::class)
     class RetryTestConfiguration {
         @Bean
-        fun noAuthRestTemplate() = RestTemplate()
+        fun restClientBuilder() = RestClient.builder()
+
+        @Bean
+        fun server(builder: RestClient.Builder) = MockRestServiceServer.bindTo(builder).build()
+
+        @Bean
+        fun noAuthRestClient(builder: RestClient.Builder, server: MockRestServiceServer) = builder.build()
     }
 
     @Autowired
     lateinit var grunnbelopClient: GrunnbelopClient
 
     @Autowired
-    @Qualifier("noAuthRestTemplate")
-    lateinit var restTemplate: RestTemplate
-
-    private lateinit var server: MockRestServiceServer
+    lateinit var server: MockRestServiceServer
 
     @BeforeEach
     fun setUp() {
-        server = MockRestServiceServer.bindTo(restTemplate).build()
+        server.reset()
     }
 
     @Test

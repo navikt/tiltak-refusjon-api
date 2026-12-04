@@ -23,7 +23,7 @@ class WireMockStubServer(@Value("\${wiremock.server.port}") port: Int) {
         private fun startetServer(port: Int): WireMockServer = server ?: WireMockServer(
             WireMockConfiguration.options()
                 .port(port)
-                // JDK HttpClient (RestTemplate i Boot 4) ber om h2c-oppgradering, og Jetty mister da POST-bodyen
+                // JDK HttpClient (RestClient i Boot 4) ber om h2c-oppgradering, og Jetty mister da POST-bodyen
                 .http2PlainDisabled(true)
                 .usingFilesUnderClasspath(".")
                 .notifier(ConsoleNotifier(false))

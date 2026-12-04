@@ -1,5 +1,6 @@
 package no.nav.arbeidsgiver.tiltakrefusjon
 
+import no.nav.arbeidsgiver.tiltakrefusjon.antivirus.AntivirusClient
 import no.nav.arbeidsgiver.tiltakrefusjon.automatisk_utbetaling.AutomatiskInnsendingService
 import no.nav.arbeidsgiver.tiltakrefusjon.autorisering.ADMIN_BRUKER
 import no.nav.arbeidsgiver.tiltakrefusjon.autorisering.SYSTEM_BRUKER
@@ -19,11 +20,14 @@ import no.nav.arbeidsgiver.tiltakrefusjon.refusjon.events.RefusjonUtgått
 import no.nav.arbeidsgiver.tiltakrefusjon.tilskuddsperiode.MidlerFrigjortÅrsak
 import no.nav.arbeidsgiver.tiltakrefusjon.tilskuddsperiode.TilskuddsperiodeForkortetMelding
 import no.nav.arbeidsgiver.tiltakrefusjon.tilskuddsperiode.TilskuddsperiodeGodkjentMelding
+import no.nav.arbeidsgiver.tiltakrefusjon.varsling.VarslingService
 import no.nav.security.token.support.core.api.ProtectedWithClaims
 import org.slf4j.LoggerFactory
+import org.springframework.core.io.ClassPathResource
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.data.repository.findByIdOrNull
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.ResponseEntity.ok
 import org.springframework.transaction.annotation.Transactional
@@ -50,8 +54,18 @@ class AdminController(
     private val ubetaltRefusjonRapport: UbetaltRefusjonRapport,
     private val grunnbelopService: GrunnbelopService,
     private val statusJobb: StatusJobb,
+    private val antivirusClient: AntivirusClient,
+    private val varslingService: VarslingService?,
 ) {
     val logger = LoggerFactory.getLogger(javaClass)
+
+    @PostMapping("antivirus-test")
+    fun testAntivirus(): ResponseEntity<String> = try {
+        val testfil = ClassPathResource("antivirus/testfil.txt").contentAsByteArray
+        ok(antivirusClient.skann(testfil).name)
+    } catch (e: Exception) {
+        ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.javaClass.simpleName)
+    }
 
     @GetMapping("kontoregister/{orgnr}")
     fun kontoregisterKall(@PathVariable orgnr: String): String {

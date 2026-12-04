@@ -41,6 +41,7 @@ import java.net.http.HttpResponse.BodyHandlers
 import java.nio.charset.StandardCharsets
 import no.nav.arbeidsgiver.tiltakrefusjon.persondata.PersondataService
 import no.nav.team_tiltak.felles.persondata.pdl.domene.Diskresjonskode
+import no.nav.arbeidsgiver.tiltakrefusjon.altinn.AltinnTilganger
 import no.nav.arbeidsgiver.tiltakrefusjon.altinn.AltinnTilgangsstyringProperties
 import org.mockito.Mockito.clearInvocations
 import org.mockito.kotlin.any
@@ -82,8 +83,12 @@ class RefusjonApiTest(
             inntektsmeldingServiceEdition = 1,
         )
         whenever(altinnTilgangsstyringService.altinnTilgangsstyringProperties).thenReturn(properties)
-        whenever(altinnTilgangsstyringService.hentAdressesperreTilganger()).thenReturn(setOf(bedrift998, bedrift999))
-        whenever(altinnTilgangsstyringService.hentInntektsmeldingEllerRefusjonTilganger()).thenReturn(setOf(bedrift998, bedrift999))
+        whenever(altinnTilgangsstyringService.hentTilganger()).thenReturn(
+            AltinnTilganger(
+                organisasjoner = setOf(bedrift998, bedrift999),
+                adresseSperretilganger = setOf(bedrift998, bedrift999),
+            )
+        )
         whenever(persondataService.hentDiskresjonskode(any())).thenReturn(Diskresjonskode.UGRADERT)
         whenever(persondataService.hentDiskresjonskoder(any())).thenReturn(emptyMap())
         whenever(grunnbelopService.alleGrunnbelop()).thenReturn(alleGrunnbelopMap)

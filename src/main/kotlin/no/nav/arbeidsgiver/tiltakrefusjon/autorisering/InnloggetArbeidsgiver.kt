@@ -42,8 +42,14 @@ data class InnloggetArbeidsgiver(
     val log: Logger = LoggerFactory.getLogger(javaClass)
     override val rolle: BrukerRolle = BrukerRolle.ARBEIDSGIVER
 
-    val organisasjoner: Set<Organisasjon> = altinnTilgangsstyringService.hentInntektsmeldingEllerRefusjonTilganger()
-    val adresseSperretilganger: Set<Organisasjon> = altinnTilgangsstyringService.hentAdressesperreTilganger()
+    val organisasjoner: Set<Organisasjon>
+    val adresseSperretilganger: Set<Organisasjon>
+
+    init {
+        val tilganger = altinnTilgangsstyringService.hentTilganger()
+        organisasjoner = tilganger.organisasjoner
+        adresseSperretilganger = tilganger.adresseSperretilganger
+    }
 
     fun finnAlleMedBedriftnummer(bedriftnummer: String): List<Refusjon> {
         return filtrerRefusjonerMedTilgang(refusjonRepository.findAllByBedriftNr(bedriftnummer))

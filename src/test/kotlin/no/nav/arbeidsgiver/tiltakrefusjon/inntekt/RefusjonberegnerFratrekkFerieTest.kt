@@ -1,5 +1,6 @@
 package no.nav.arbeidsgiver.tiltakrefusjon.inntekt
 
+import no.nav.arbeidsgiver.tiltakrefusjon.altinn.AltinnTilganger
 import no.nav.arbeidsgiver.tiltakrefusjon.altinn.AltinnTilgangsstyringService
 import no.nav.arbeidsgiver.tiltakrefusjon.altinn.AltinnTilgangsstyringProperties
 import no.nav.arbeidsgiver.tiltakrefusjon.altinn.Organisasjon
@@ -284,8 +285,12 @@ class RefusjonberegnerFratrekkFerieTest(
             inntektsmeldingServiceEdition = 1
         }
         whenever(altinnTilgangsstyringService.altinnTilgangsstyringProperties).thenReturn(properties)
-        whenever(altinnTilgangsstyringService.hentInntektsmeldingEllerRefusjonTilganger()).thenReturn(setOf(defaultOrg))
-        whenever(altinnTilgangsstyringService.hentAdressesperreTilganger()).thenReturn(setOf(defaultOrg))
+        whenever(altinnTilgangsstyringService.hentTilganger()).thenReturn(
+            AltinnTilganger(
+                organisasjoner = setOf(defaultOrg),
+                adresseSperretilganger = setOf(defaultOrg),
+            )
+        )
         whenever(persondataService.hentDiskresjonskode(any())).thenReturn(Diskresjonskode.UGRADERT)
         val innloggetArbeidsgiver = InnloggetArbeidsgiver(
             "12345678901",
@@ -344,8 +349,12 @@ class RefusjonberegnerFratrekkFerieTest(
             inntektsmeldingServiceEdition = 1
         }
         whenever(altinnTilgangsstyringService.altinnTilgangsstyringProperties).thenReturn(properties)
-        whenever(altinnTilgangsstyringService.hentInntektsmeldingEllerRefusjonTilganger()).thenReturn(setOf(defaultOrg))
-        whenever(altinnTilgangsstyringService.hentAdressesperreTilganger()).thenReturn(setOf(defaultOrg))
+        whenever(altinnTilgangsstyringService.hentTilganger()).thenReturn(
+            AltinnTilganger(
+                organisasjoner = setOf(defaultOrg),
+                adresseSperretilganger = setOf(defaultOrg),
+            )
+        )
         val innloggetArbeidsgiver = InnloggetArbeidsgiver(
             "12345678901",
             altinnTilgangsstyringService,

@@ -10,20 +10,20 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.request
 import org.springframework.test.web.client.response.MockRestResponseCreators.withStatus
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.http.HttpStatus
-import org.springframework.web.client.RestTemplate
+import org.springframework.web.client.RestClient
 import java.net.URI
 
 class KontoregisterServiceImplTest {
 
     @Test
     fun `kall med kontonummer`() {
-        val restTemplate = RestTemplate()
-        val server = MockRestServiceServer.bindTo(restTemplate).build()
+        val restClientBuilder = RestClient.builder()
+        val server = MockRestServiceServer.bindTo(restClientBuilder).build()
         val properties = KontoregisterProperties(
             uri = URI("http://localhost:8090/kontoregister/api/v1/hent-kontonummer-for-organisasjon"),
             consumerId = "tiltak-refusjon-api",
         )
-        val service = KontoregisterServiceImpl(properties, restTemplate)
+        val service = KontoregisterServiceImpl(properties, restClientBuilder.build())
 
         server.expect(requestTo("http://localhost:8090/kontoregister/api/v1/hent-kontonummer-for-organisasjon/990983666"))
             .andExpect(method(HttpMethod.GET))
@@ -37,13 +37,13 @@ class KontoregisterServiceImplTest {
 
     @Test
     fun `kall som returnerer at bedriften ikke finnes i register`() {
-        val restTemplate = RestTemplate()
-        val server = MockRestServiceServer.bindTo(restTemplate).build()
+        val restClientBuilder = RestClient.builder()
+        val server = MockRestServiceServer.bindTo(restClientBuilder).build()
         val properties = KontoregisterProperties(
             uri = URI("http://localhost:8090/kontoregister/api/v1/hent-kontonummer-for-organisasjon"),
             consumerId = "tiltak-refusjon-api",
         )
-        val service = KontoregisterServiceImpl(properties, restTemplate)
+        val service = KontoregisterServiceImpl(properties, restClientBuilder.build())
 
         server.expect(requestTo("http://localhost:8090/kontoregister/api/v1/hent-kontonummer-for-organisasjon/111234567"))
             .andExpect(method(HttpMethod.GET))

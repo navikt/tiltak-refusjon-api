@@ -11,12 +11,9 @@ import no.nav.arbeidsgiver.tiltakrefusjon.inntekt.response.InntektListe
 import no.nav.arbeidsgiver.tiltakrefusjon.inntekt.response.InntektResponse
 import no.nav.arbeidsgiver.tiltakrefusjon.refusjon.Inntektslinje
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
-import org.springframework.http.HttpEntity
-import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpMethod
 import org.springframework.stereotype.Service
-import org.springframework.web.client.RestTemplate
-import org.springframework.web.client.exchange
+import org.springframework.web.client.RestClient
+import org.springframework.web.client.body
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.*
@@ -27,7 +24,7 @@ import java.util.*
 @ConditionalOnProperty("tiltak-refusjon.inntektskomponenten.fake", havingValue = "false")
 class InntektskomponentServiceImpl(
     val inntektskomponentProperties: InntektskomponentProperties,
-    val ikompRestTemplate: RestTemplate,
+    val ikompRestClient: RestClient,
 ) : InntektskomponentService {
 
     private val objectMapper = jacksonMapperBuilder().medFellesOppsett().build()
@@ -38,13 +35,20 @@ class InntektskomponentServiceImpl(
         datoFra: LocalDate,
         datoTil: LocalDate,
     ): Pair<List<Inntektslinje>, String> {
-        val requestEntity = lagRequest(fnr, YearMonth.from(datoFra), YearMonth.from(datoTil))
+        val requestBody = InntektRequest(
+            Aktør(fnr),
+            YearMonth.from(datoFra),
+            YearMonth.from(datoTil),
+            inntektskomponentProperties.filter
+        )
         val responseMedInntekterForDeltaker =
-            ikompRestTemplate.exchange<String>(
-                "${inntektskomponentProperties.uri}/rs/api/v1/hentinntektliste",
-                HttpMethod.POST,
-                requestEntity
-            ).body
+            ikompRestClient.post()
+                .uri("${inntektskomponentProperties.uri}/rs/api/v1/hentinntektliste")
+                .header("Nav-Consumer-Id", inntektskomponentProperties.consumerId)
+                .header("Nav-Call-Id", UUID.randomUUID().toString())
+                .body(requestBody)
+                .retrieve()
+                .body<String>()
 
         val mappedResponse = objectMapper.readValue<InntektResponse>(responseMedInntekterForDeltaker!!)
 
@@ -90,13 +94,5 @@ class InntektskomponentServiceImpl(
                 }
         }
         return inntekterTotalt
-    }
-
-    private fun lagRequest(fnr: String, månedFom: YearMonth, månedTom: YearMonth): HttpEntity<InntektRequest> {
-        val headers = HttpHeaders()
-        headers["Nav-Consumer-Id"] = inntektskomponentProperties.consumerId
-        headers["Nav-Call-Id"] = UUID.randomUUID().toString()
-        val body = InntektRequest(Aktør(fnr), månedFom, månedTom, inntektskomponentProperties.filter)
-        return HttpEntity(body, headers)
     }
 }

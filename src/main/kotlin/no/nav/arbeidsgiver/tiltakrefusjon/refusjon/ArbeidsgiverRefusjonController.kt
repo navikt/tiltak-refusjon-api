@@ -58,7 +58,7 @@ class ArbeidsgiverRefusjonController(
 
     @GetMapping("/{id}/pdf")
     fun hentPDF(@PathVariable id:String): HttpEntity<ByteArray>{
-        if(id.trim().isEmpty()) return HttpEntity.EMPTY as HttpEntity<ByteArray>
+        if(id.trim().isEmpty()) return HttpEntity(HttpHeaders.EMPTY)
         val arbeidsgiver = innloggetBrukerService.hentInnloggetArbeidsgiver()
         val refusjon = arbeidsgiver.finnRefusjon(id)
         val pdfDataAsByteArray: ByteArray = pdfgenService.refusjonPdf(refusjon)

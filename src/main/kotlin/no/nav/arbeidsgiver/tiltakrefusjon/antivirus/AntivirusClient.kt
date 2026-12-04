@@ -5,16 +5,13 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import org.springframework.http.HttpEntity
-import org.springframework.http.HttpHeaders
-import org.springframework.http.HttpMethod
 import org.springframework.http.MediaType
 import org.springframework.http.client.JdkClientHttpRequestFactory
 import org.springframework.stereotype.Service
+import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 import org.springframework.web.client.RestClientResponseException
-import org.springframework.web.client.RestTemplate
-import org.springframework.web.client.exchange
+import org.springframework.web.client.toEntity
 import java.net.URI
 import java.net.http.HttpClient
 import java.time.Duration
@@ -28,7 +25,12 @@ class AntivirusConfiguration {
      * Read timeout inkluderer både opplasting og venting på skanneresultatet.
      */
     @Bean
-    fun antivirusRestTemplate(): RestTemplate {
+    fun antivirusRestClient(restClientBuilder: RestClient.Builder): RestClient =
+        antivirusRestClientBuilder(restClientBuilder).build()
+
+    internal fun antivirusRestClientBuilder(
+        restClientBuilder: RestClient.Builder = RestClient.builder(),
+    ): RestClient.Builder {
         val httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
             .followRedirects(HttpClient.Redirect.NEVER)
@@ -36,23 +38,25 @@ class AntivirusConfiguration {
         val requestFactory = JdkClientHttpRequestFactory(httpClient).apply {
             setReadTimeout(Duration.ofSeconds(30))
         }
-        return RestTemplate(requestFactory)
+        return restClientBuilder.clone().requestFactory(requestFactory)
     }
 }
 
 @Service
 class AntivirusClient(
     @param:Value("\${tiltak-refusjon.antivirus.uri}") private val uri: URI,
-    @param:Qualifier("antivirusRestTemplate") private val restTemplate: RestTemplate,
+    @param:Qualifier("antivirusRestClient") private val restClient: RestClient,
     private val meterRegistry: MeterRegistry,
 ) {
     fun skann(fil: ByteArray): AntivirusResultat {
         return try {
-            val headers = HttpHeaders().apply {
-                contentType = MediaType.APPLICATION_OCTET_STREAM
-                accept = listOf(MediaType.APPLICATION_JSON)
-            }
-            val response = restTemplate.exchange<Array<ClamavSvar>>(uri, HttpMethod.PUT, HttpEntity(fil, headers))
+            val response = restClient.put()
+                .uri(uri)
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .accept(MediaType.APPLICATION_JSON)
+                .body(fil)
+                .retrieve()
+                .toEntity<Array<ClamavSvar>>()
             if (!response.statusCode.is2xxSuccessful) {
                 throw RestClientResponseException(
                     "Uventet HTTP-status fra antivirus",

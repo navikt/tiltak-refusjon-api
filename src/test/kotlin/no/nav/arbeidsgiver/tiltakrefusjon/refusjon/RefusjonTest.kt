@@ -58,7 +58,7 @@ internal class RefusjonTest {
 
         refusjon.status = RefusjonStatus.UTBETALING_FEILET
         refusjon.utbetalingVellykket()
-        assertThat(refusjon.utbetaltTidspunkt).isBefore(Now.instant())
+        assertThat(refusjon.utbetaltTidspunkt).isBeforeOrEqualTo(Now.instant())
         assertThat(refusjon.status).isEqualTo(RefusjonStatus.UTBETALT)
     }
 

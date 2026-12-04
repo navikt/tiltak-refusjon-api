@@ -6,6 +6,7 @@ import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Service
+import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.RestClientException
 import org.springframework.web.client.body
@@ -33,6 +34,8 @@ class KontoregisterServiceImpl(
                     .retrieve()
                     .body<KontoregisterResponse>()
             return responseMedKontonummerTilBedrift?.kontonr
+        } catch (e: HttpClientErrorException.NotFound) {
+            log.info("Fant ikke kontonummer for bedrift {} i kontoregister", bedriftNr)
         } catch (e: RestClientException) {
             log.warn("Kontoregister kall feiler", e)
         }

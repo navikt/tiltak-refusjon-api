@@ -41,7 +41,7 @@ Any role-based hiding in the frontends is not a security control. The checks abo
 
 ## Setup & Local Development
 
-Requirements: Java 21 and Maven. There is no Maven wrapper.
+Requirements: Java 25 and Maven. There is no Maven wrapper.
 
 Dependencies come from Maven Central and Nav's GitHub package mirror (`https://github-package-registry-mirror.gc.nav.no/cached/maven-release`, configured in `pom.xml`). No credentials are needed.
 

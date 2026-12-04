@@ -19,8 +19,14 @@ class AltinnTilgangsstyringService(
     private val ALTINN_2_ADRESSESPERRE = "${altinnTilgangsstyringProperties.adressesperreServiceCode}:${altinnTilgangsstyringProperties.adressesperreServiceEdition}"
     private val ALTINN_3_ADRESSESPERRE = "nav_tiltak_adressesperre"
 
-    fun hentInntektsmeldingEllerRefusjonTilganger(): Set<Organisasjon> {
-        return heltAltinnTilganger().tilGammeltFormat()
+    fun hentTilganger(): AltinnTilganger {
+        val tilganger = heltAltinnTilganger()
+        return AltinnTilganger(
+            organisasjoner = tilganger.tilGammeltFormat(),
+            adresseSperretilganger = tilganger
+                .filter { it.altinn3Tilganger.contains(ALTINN_3_ADRESSESPERRE) || it.altinn2Tilganger.contains(ALTINN_2_ADRESSESPERRE) }
+                .tilGammeltFormat()
+        )
     }
 
     fun heltAltinnTilganger(): List<AltinnTilgang> {
@@ -47,13 +53,12 @@ class AltinnTilgangsstyringService(
         }
         return response
     }
-
-    fun hentAdressesperreTilganger(): Set<Organisasjon> {
-        return heltAltinnTilganger()
-            .filter { it.altinn3Tilganger.contains(ALTINN_3_ADRESSESPERRE) || it.altinn2Tilganger.contains(ALTINN_2_ADRESSESPERRE) }
-            .tilGammeltFormat()
-    }
 }
+
+data class AltinnTilganger(
+    val organisasjoner: Set<Organisasjon>,
+    val adresseSperretilganger: Set<Organisasjon>,
+)
 
 private fun List<AltinnTilgang>.tilGammeltFormat(): Set<Organisasjon> =
     this.flatMap { org ->

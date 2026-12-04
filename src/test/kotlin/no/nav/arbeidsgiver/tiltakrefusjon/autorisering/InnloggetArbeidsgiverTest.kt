@@ -1,5 +1,6 @@
 package no.nav.arbeidsgiver.tiltakrefusjon.autorisering
 
+import no.nav.arbeidsgiver.tiltakrefusjon.altinn.AltinnTilganger
 import no.nav.arbeidsgiver.tiltakrefusjon.altinn.AltinnTilgangsstyringProperties
 import no.nav.arbeidsgiver.tiltakrefusjon.altinn.AltinnTilgangsstyringService
 import no.nav.arbeidsgiver.tiltakrefusjon.altinn.Organisasjon
@@ -87,8 +88,12 @@ internal class InnloggetArbeidsgiverTest(
         )
         whenever(altinnTilgangsstyringService.altinnTilgangsstyringProperties).thenReturn(properties)
         whenever(persondataService.hentDiskresjonskode(any())).thenReturn(Diskresjonskode.UGRADERT)
-        whenever(altinnTilgangsstyringService.hentAdressesperreTilganger()).thenReturn(setOf(organisasjon))
-        whenever(altinnTilgangsstyringService.hentInntektsmeldingEllerRefusjonTilganger()).thenReturn(setOf(organisasjon))
+        whenever(altinnTilgangsstyringService.hentTilganger()).thenReturn(
+            AltinnTilganger(
+                organisasjoner = setOf(organisasjon),
+                adresseSperretilganger = setOf(organisasjon),
+            )
+        )
         whenever(grunnbelopService.alleGrunnbelop()).thenReturn(alleGrunnbelopMap)
     }
 
@@ -794,10 +799,12 @@ internal class InnloggetArbeidsgiverTest(
         )
         val refusjon = refusjonService.opprettRefusjon(melding)!!
 
-        whenever(altinnTilgangsstyringService.hentInntektsmeldingEllerRefusjonTilganger()).thenReturn(
-            setOf(Organisasjon("", "", bedriftNr, "", ""))
+        whenever(altinnTilgangsstyringService.hentTilganger()).thenReturn(
+            AltinnTilganger(
+                organisasjoner = setOf(Organisasjon("", "", bedriftNr, "", "")),
+                adresseSperretilganger = emptySet(),
+            )
         )
-        whenever(altinnTilgangsstyringService.hentAdressesperreTilganger()).thenReturn(emptySet())
         whenever(persondataService.hentDiskresjonskode(deltakerFnr)).thenReturn(Diskresjonskode.STRENGT_FORTROLIG)
 
         val innlogget = InnloggetArbeidsgiver(
@@ -817,8 +824,11 @@ internal class InnloggetArbeidsgiverTest(
         val periode1start = Now.localDate().minusMonths(4).with(TemporalAdjusters.firstDayOfMonth());
         val periode1slutt = Now.localDate().minusMonths(4).with(TemporalAdjusters.lastDayOfMonth());
 
-        whenever(altinnTilgangsstyringService.hentAdressesperreTilganger()).thenReturn(
-            setOf(Organisasjon("", "", "999999999", "", ""))
+        whenever(altinnTilgangsstyringService.hentTilganger()).thenReturn(
+            AltinnTilganger(
+                organisasjoner = setOf(Organisasjon("", "", "999999999", "", "")),
+                adresseSperretilganger = setOf(Organisasjon("", "", "999999999", "", "")),
+            )
         )
         whenever(persondataService.hentDiskresjonskode(deltakerFnr)).thenReturn(Diskresjonskode.FORTROLIG)
 

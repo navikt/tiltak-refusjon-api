@@ -19,7 +19,7 @@ The inbound and outbound access policy is in `.nais/nais.yml`.
 Read the relevant ADR before changing attachment storage or refund archiving:
 
 - [ADR-001: Attachment storage in PostgreSQL](docs/adr/ADR-001-mellomlagring-av-refusjonsvedlegg.md).
-- [ADR-002: Asynchronous archiving through a persistent database task](docs/adr/ADR-002-asynkron-arkivering-av-refusjoner.md).
+- [ADR-002: Asynchronous journaling with a database queue](docs/adr/ADR-002-asynkron-arkivering-av-refusjoner.md).
 
 Document significant architecture decisions in `docs/adr/`, particularly choices about storage, communication, integrations, authentication or service boundaries. Include context, alternatives, the decision and its consequences. New ADRs have status `Foreslått` until the developer approves the decision.
 

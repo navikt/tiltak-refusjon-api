@@ -22,7 +22,7 @@ Opplastingskallet venter på filvalidering, virusskann og lagringscommit. Metada
 
 Arbeidsgiver kan slette vedlegg før innsending. Innsending låser vedleggene permanent. Arbeidsgiver og saksbehandler kan liste metadata med eksisterende refusjonstilgang; nedlasting er ikke del av leveransen.
 
-Overføring til Dokarkiv skjer etter innsending gjennom oppgaven i [ADR-002](ADR-002-asynkron-arkivering-av-refusjoner.md).
+Overføring til Dokarkiv skjer etter innsending gjennom en journalføringsjobb i databasekøen beskrevet i [ADR-002](ADR-002-asynkron-arkivering-av-refusjoner.md).
 
 ## Alternativer vurdert
 

@@ -4,7 +4,7 @@ Dato: 2026-12-07.
 
 Status: Godkjent arkitekturbeslutning. Produksjonsaktivering krever verifikasjon av den samlede løsningen.
 
-Beslutningstakere: team Tiltak.
+Beslutningstakere: Team Tiltak.
 
 ## Kontekst
 

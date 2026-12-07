@@ -4,7 +4,7 @@ Dato: 2026-12-07.
 
 Status: Godkjent arkitekturbeslutning. Integrasjonskontrakt og produksjonsaktivering avklares separat.
 
-Beslutningstakere: team Tiltak.
+Beslutningstakere: Team Tiltak.
 
 ## Kontekst
 

@@ -12,7 +12,7 @@ Innsendte refusjoner av tiltakstyper med vedleggsstøtte skal arkiveres med en g
 
 PDF-generering og Dokarkiv-overføring er eksterne operasjoner som kan feile eller ta tid. Refusjonsinnsending skal ikke være avhengig av at disse tjenestene svarer, men en vellykket innsending må etterlate et varig grunnlag for senere arkivering.
 
-Tjenesten bruker allerede databasetransaksjoner og Spring `@Scheduled` med ShedLock.
+`tiltak-refusjon-api` bruker allerede databasetransaksjoner og Spring `@Scheduled` med ShedLock.
 
 ## Beslutning
 

@@ -26,7 +26,7 @@ En planlagt bakgrunnsjobb med `@Scheduled` henter journalføringsjobber fra køe
 
 Når en journalføringsjobb behandles, genererer bakgrunnsjobben refusjons-PDF fra refusjonens grunnlag, uten utbetalingstidspunkt. Vi lagrer ikke et separat snapshot av PDF-data ved innsending. Forutsetningen er at relevant grunnlag er stabilt etter innsending. Dette må bevises i tester før arkiv-PDF-en godkjennes.
 
-En vellykket generert PDF lagres varig før Dokarkiv-kallet. Senere arkiveringsforsøk gjenbruker samme PDF-bytes. PDF-feil før et dokument er lagret kan føre til nytt genereringsforsøk. Senere utbetaling skal ikke føre til ny PDF eller oppdatering av Dokarkiv.
+PDF-kopi av refusjonen lagres varig før Dokarkiv-kallet. Hvis arkiveringsjobben rekjøres gjenbruker vi PDF-kopien. PDF-feil før et dokument er lagret kan føre til nytt genereringsforsøk. Når refusjonen blir utbetalt genereres ikke ny PDF, og Dokarkiv skal ikke oppdateres.
 
 Refusjons-PDF og alle refererte vedlegg sendes samlet som dokumentpakke. Journalpost-id og arkivkvittering lagres ved bekreftet arkivering. Eksterne kall skal ikke holde innsendingens transaksjon eller radlås åpen.
 

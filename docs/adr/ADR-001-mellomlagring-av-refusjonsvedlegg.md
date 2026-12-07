@@ -12,7 +12,7 @@ Arbeidsgiver skal kunne laste opp vedlegg til en refusjon og slette dem før inn
 
 Dokarkiv støtter umiddelbar opplasting av vedlegg, men sletting av opplastede filer som ikke er knyttet til en journalpost er uavklart. Tidlig overføring kan derfor etterlate ubrukte filer når arbeidsgiver sletter et vedlegg eller aldri sender inn refusjonen.
 
-Tjenesten har PostgreSQL på Nais, men ingen eksisterende integrasjon for objektlagring.
+`tiltak-refusjon-api` har PostgreSQL på Nais, men ingen eksisterende integrasjon for objektlagring.
 
 ## Beslutning
 

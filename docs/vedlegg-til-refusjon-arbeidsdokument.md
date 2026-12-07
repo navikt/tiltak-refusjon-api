@@ -8,18 +8,19 @@ Status: Arbeidsdokument. Arkitekturvalgene er dokumentert i [ADR-001](adr/ADR-00
 
 Arbeidsgiver skal kunne knytte PDF-vedlegg til en refusjon før innsending. Vedleggene er ment for kvitteringer for innkjøp, men vi må behandle både innhold og filnavn som potensielt sensitive personopplysninger.
 
-Backenden skal støtte opplasting, listing og sletting, samt en varig arkiveringsoppgave ved innsending. Vedlegg lagres i PostgreSQL etter godkjent virusskann. Nedlasting og forhåndsvisning er ikke del av leveransen.
+`tiltak-refusjon-api` skal støtte opplasting, listing og sletting, samt opprette en journalføringsjobb i databasekøen ved innsending. Vedlegg lagres i PostgreSQL etter godkjent virusskann. Nedlasting og forhåndsvisning er ikke del av leveransen.
 
-Førsteversjonen oppretter oppgaver med referanser til refusjon og vedlegg, uten behandling eller PDF-generering. Senere genererer en scheduled jobb refusjons-PDF og sender PDF og vedlegg samlet til Dokarkiv. Hele arkiveringsflyten må være på plass før produksjonsaktivering. Frontend og bildestøtte kommer separat.
+Førsteversjonen oppretter journalføringsjobber med referanser til refusjon og vedlegg, uten behandling eller PDF-generering. Senere henter en planlagt bakgrunnsjobb elementer fra køen, genererer refusjons-PDF og sender PDF og vedlegg samlet til Dokarkiv. Hele arkiveringsflyten må være på plass før produksjonsaktivering. Frontend og bildestøtte kommer separat.
 
-### Etterkontroll og separate oppgaver
+### Journalføring og etterkontroll
 
 Saksbehandler utfører etterkontroll, ikke godkjenning før utbetaling. Krav om vedlegg og virusskann beviser ikke at kvitteringene er ekte eller utgiftene berettigede. Uriktig dokumentasjon kan derfor føre til utbetaling før kontrollen utføres.
 
-To forskjellige oppgaver må holdes adskilt:
+Begrepene brukes slik:
 
-- `arkiveringsoppgave` i denne applikasjonens database er en teknisk oppgave for bakgrunnsjobben som sender dokumentene til Dokarkiv.
-- Saksbehandlers sak/oppgave opprettes senere via Dokarkiv-integrasjonen i en ekstern oppgaveliste. Kontrakten avklares i denne integrasjonsleveransen.
+- En journalføringsjobb er et køelement i tabellen `journalforingsjobb`, med referanser til refusjon og vedlegg som skal journalføres.
+- En planlagt bakgrunnsjobb med `@Scheduled` henter og behandler journalføringsjobbene.
+- En etterkontrolloppgave er saksbehandlers oppgave i en ekstern oppgaveliste. Den opprettes senere via Dokarkiv-integrasjonen; kontrakten avklares i denne leveransen.
 
 Beløpsgrenser, utregning for inkluderingstilskudd og håndtering av feilutbetalinger er separate oppgaver. Øvre maksgrense og forhåndsgodkjente utgiftsgrenser skal begrense den økonomiske eksponeringen, men endres ikke i vedleggsleveransen.
 
@@ -37,9 +38,9 @@ Beløpsgrenser, utregning for inkluderingstilskudd og håndtering av feilutbetal
 | Antall | Ingen grense på antall vedlegg per refusjon nå |
 | Krav ved innsending | Vedleggstiltakstyper må ha minst ett godkjent og lagret vedlegg |
 | Tiltakstyper | Felles predikat på `Tiltakstype`; først `INKLUDERINGSTILSKUDD` |
-| Arkiveringsoppgave | Én varig oppgave per innsendt refusjon av en vedleggstiltakstype |
-| Saksbehandleroppgave | Senere Dokarkiv-integrasjon oppretter sak/oppgave i ekstern oppgaveliste for etterkontroll; detaljer avklares i den leveransen |
-| Arkiv-PDF | Genereres én gang når arkiveringsoppgaven behandles, fra refusjonens innsendte grunnlag og uten utbetalingstidspunkt |
+| Journalføringsjobb | Ett køelement per innsendt refusjon av en vedleggstiltakstype |
+| Etterkontrolloppgave | Senere Dokarkiv-integrasjon oppretter oppgave i ekstern oppgaveliste; detaljer avklares i den leveransen |
+| Arkiv-PDF | Genereres én gang når journalføringsjobben behandles, fra refusjonens innsendte grunnlag og uten utbetalingstidspunkt |
 | Senere utbetaling | Utbetalingstidspunkt skal ikke oppdatere arkiv-PDF-en eller Dokarkiv |
 | Skanning | Virus, skannefeil og timeout avviser filen uten lagring |
 | Nytt forsøk | Brukeren må laste opp filen på nytt ved feil |
@@ -63,10 +64,10 @@ Tester og relevante metrikker følger hver batch. Nummereringen viser foreslått
 | 5 | Slette vedlegg som arbeidsgiver | Metadata og innhold slettes atomisk før innsending; oppslag avgrenses til riktig refusjon | 2 og 3 |
 | 6 | Permanent lås og håndtering av samtidige endringer | Ingen opplasting eller sletting kan lagres etter innsending, også ved samtidige kall | 3 og 5, samt eksisterende innsendingsveier |
 | 7 | Krav om minst ett vedlegg for vedleggstiltakstyper | Inkluderingstilskudd uten godkjent og lagret vedlegg avvises, også ved null-/minusbeløp. Øvrige tiltakstyper er uendret | 3 og 6 |
-| 8 | Arkiveringsoppgavetabeller og atomisk opprettelse ved innsending | Én komplett `KLAR`-oppgave med refusjons- og vedleggsreferanser. Oppgavefeil ruller tilbake innsending. Ingen behandling eller PDF-generering | 6 og 7 |
-| 9 | Generere og bevare arkiv-PDF ved oppgavebehandling | Eksisterende PDF-funksjonalitet gir riktig innhold uten utbetalingsdato. PDF lagres varig og gjenbrukes ved nye forsøk. Byggesteinen testes uten aktiv scheduled jobb | 8 og verifisert PDF-støtte; utregning for inkluderingstilskudd håndteres i en egen oppgave |
-| 10 | Dokarkiv-integrasjon, samlet dokumentpakke og opprettelse av ekstern sak/oppgave | Arkiv-PDF og vedlegg kan overføres samlet med korrekt metadata og kvittering. Tilpasningen for ekstern etterkontrolloppgave er avklart og testet. Integrasjonen testes isolert uten aktiv scheduled jobb | 8 og 9, samt avklart Dokarkiv-kontrakt, auth og oppgaveopprettelse |
-| 11 | Scheduled behandlingsjobb | Oppgaver behandles med varig status, kontrollerte nye forsøk og duplikatbeskyttelse. Metrikker viser fremdrift og feil. Tidligere opprettede oppgaver kan behandles | 8–10 |
+| 8 | Databasekø og atomisk opprettelse av journalføringsjobb ved innsending | Én komplett journalføringsjobb i status `KLAR` med refusjons- og vedleggsreferanser. Feil ved opprettelse ruller tilbake innsending. Ingen behandling eller PDF-generering | 6 og 7 |
+| 9 | Generere og bevare arkiv-PDF ved behandling av journalføringsjobb | Eksisterende PDF-funksjonalitet gir riktig innhold uten utbetalingsdato. PDF lagres varig og gjenbrukes ved nye forsøk. Byggesteinen testes uten aktiv bakgrunnsjobb | 8 og verifisert PDF-støtte; utregning for inkluderingstilskudd håndteres i en egen oppgave |
+| 10 | Dokarkiv-integrasjon, samlet dokumentpakke og ekstern etterkontrolloppgave | Arkiv-PDF og vedlegg kan overføres samlet med korrekt metadata og kvittering. Opprettelse av ekstern etterkontrolloppgave er avklart og testet. Integrasjonen testes isolert uten aktiv bakgrunnsjobb | 8 og 9, samt avklart Dokarkiv-kontrakt, auth og ekstern oppgaveopprettelse |
+| 11 | Planlagt bakgrunnsjobb | Journalføringsjobber behandles med varig status, kontrollerte nye forsøk og duplikatbeskyttelse. Metrikker viser fremdrift og feil. Eksisterende køelementer kan behandles | 8–10 |
 
 Delleveranse 1 svarer etter validering og skann med 200, dummy-id og foreslått `lagret: false`, uten `Location`. Dummy-id teller ikke som vedlegg ved innsending. Delleveranse 3 erstatter dette med ordinær 201-respons. Dummyflyten er bare for utvikling og testing.
 
@@ -74,7 +75,7 @@ Backend kontrollerer `refusjon.tiltakstype().harVedlegg()` på den lagrede refus
 
 Upstream-togglene hindrer opprettelse av inkluderingstilskuddsrefusjoner i prod under utvikling. Sammen med tiltakstypekontrollen er dette aktiveringssperren. Forutsetningen må bekreftes før uferdige batcher deployes, og aktivering koordineres med upstream-systemene. Predikatet er ikke en av/på-bryter når støttede refusjoner først finnes. Nye vedleggstiltakstyper krever tilsvarende vurdering.
 
-Opplasting og sletting kontrollerer endringsadgang fra starten. Delleveranse 6 legger til atomisk håndtering mot innsending. Delleveransene 1–8 kan testes i dev; produksjonsaktivering krever låsing, vedleggskrav, oppgaveopprettelse, behandling og fungerende frontend.
+Opplasting og sletting kontrollerer endringsadgang fra starten. Delleveranse 6 legger til atomisk håndtering mot innsending. Delleveransene 1–8 kan testes i dev; produksjonsaktivering krever låsing, vedleggskrav, databasekø, behandling og fungerende frontend.
 
 Senere opprydding kan fjerne lokale filbytes og arkiv-PDF etter bekreftet arkivering, mens nødvendige metadata og journalpostreferanser beholdes.
 
@@ -152,11 +153,11 @@ Kontrollen må dekke vanlig godkjenning, nullbeløp og relevante automatiske inn
 
 Vedleggsendringen må enten fullføres før innsending eller avvises. En vellykket skann gir derfor ikke garanti for lagring hvis refusjonen er sendt inn i mellomtiden.
 
-## Innsending og arkiveringsoppgave
+## Innsending og journalføringsjobb
 
 ### Felles regel for vedleggstiltakstyper
 
-Legg et predikat, foreslått `Tiltakstype.harVedlegg()`, på tiltakstypeklassen. Det returnerer først `true` for `INKLUDERINGSTILSKUDD` og `false` for øvrige typer. Predikatet styrer støtte for opplasting, kravet om vedlegg og opprettelse av arkiveringsoppgave. Det skal ikke utledes fra om refusjonen tilfeldigvis har vedleggsrader.
+Legg et predikat, foreslått `Tiltakstype.harVedlegg()`, på tiltakstypeklassen. Det returnerer først `true` for `INKLUDERINGSTILSKUDD` og `false` for øvrige typer. Predikatet styrer støtte for opplasting, kravet om vedlegg og opprettelse av journalføringsjobb. Det skal ikke utledes fra om refusjonen tilfeldigvis har vedleggsrader.
 
 For disse tiltakstypene er minst ett godkjent og lagret vedlegg et krav fra førsteversjonen. En fil som skannes, er avvist eller mangler innhold teller ikke. Regelen gjelder også null- og minusbeløpsinnsending. Hvis flere tiltakstyper senere får vedleggsstøtte, skal de omfattes av samme regel, også ved eventuell automatisk innsending.
 
@@ -167,16 +168,16 @@ Innsendingen skal gjøre følgende i samme databasetransaksjon:
 1. Låse og lese gjeldende refusjon, og kontrollere eksisterende tilgang, `sistEndret` og innsendingsvilkår.
 2. For vedleggstiltakstyper kontrollere at minst ett godkjent vedlegg med innhold finnes. Kontrollen må bruke lagrede data, ikke en vedleggsliste fra klienten.
 3. Gjennomføre eksisterende godkjenning, slik at innsendingstidspunkt og endelig godkjenningsstatus er satt.
-4. For vedleggstiltakstyper knytte refusjonen og alle gjeldende vedlegg til én arkiveringsoppgave i status `KLAR`.
-5. Lagre refusjon, oppgave og vedleggsreferanser atomisk. Ikke generer PDF eller lagre en kopi av PDF-grunnlaget i denne transaksjonen.
+4. For vedleggstiltakstyper knytte refusjonen og alle gjeldende vedlegg til én journalføringsjobb i status `KLAR`.
+5. Lagre refusjon, journalføringsjobb og vedleggsreferanser atomisk. Ikke generer PDF eller lagre en kopi av PDF-grunnlaget i denne transaksjonen.
 
-Hvis oppgaven eller vedleggsreferansene ikke kan lagres, skal også innsendingen rulles tilbake. Oppgaven må ikke opprettes i en lytter som først kjører etter commit. Eksisterende betalingshendelser og Kafka-kontrakter endres ikke av denne planen.
+Hvis journalføringsjobben eller vedleggsreferansene ikke kan lagres, skal også innsendingen rulles tilbake. Køelementet må ikke opprettes i en lytter som først kjører etter commit. Eksisterende betalingshendelser og Kafka-kontrakter endres ikke av denne planen.
 
-Oppgaven har en unik kobling til refusjonen. Nye forsøk på samme innsending skal ikke opprette flere oppgaver eller endre dokumentreferansene. Det kreves ikke et nytt API eller en adminfunksjon for oppgavene i førsteversjonen.
+Journalføringsjobben har en unik kobling til refusjonen. Nye forsøk på samme innsending skal ikke opprette flere køelementer eller endre dokumentreferansene. Det kreves ikke et nytt API eller en adminfunksjon for køen i førsteversjonen.
 
-### Arkiv-PDF ved behandling av oppgaven
+### Arkiv-PDF ved behandling av journalføringsjobben
 
-Arkiv-PDF-en genereres når oppgaven behandles, uten separat PDF-datasnapshot ved innsending.
+Arkiv-PDF-en genereres når journalføringsjobben behandles, uten separat PDF-datasnapshot ved innsending.
 
 Relevant grunnlag må være stabilt etter innsending. Utbetalingsdato utelates fra PDF-dataene uten å endre selve refusjonen. Senere utbetaling utløser ingen oppdatering av Dokarkiv.
 
@@ -204,8 +205,8 @@ Vi lagrer rå bytes i PostgreSQL-typen `bytea`. Filen skal ikke base64-kodes: ba
 | --- | --- |
 | `vedlegg` | `id` som ULID/primærnøkkel, `refusjon_id` som obligatorisk fremmednøkkel, `filnavn`, `innholdstype`, `storrelse_bytes`, `opprettet_tidspunkt` |
 | `vedlegg_innhold` | `vedlegg_id` som primærnøkkel og fremmednøkkel til `vedlegg`, `innhold` som obligatorisk `bytea` |
-| `arkiveringsoppgave` | `id` som ULID/primærnøkkel, obligatorisk og unik `refusjon_id`, status `KLAR`, `opprettet_tidspunkt`, `innsendt_tidspunkt` |
-| `arkiveringsoppgave_vedlegg` | Fremmednøkler til oppgave og vedlegg, med paret som primærnøkkel og lagret dokumentrekkefølge |
+| `journalforingsjobb` | `id` som ULID/primærnøkkel, obligatorisk og unik `refusjon_id`, status `KLAR`, `opprettet_tidspunkt`, `innsendt_tidspunkt` |
+| `journalforingsjobb_vedlegg` | Fremmednøkler til journalføringsjobb og vedlegg, med paret som primærnøkkel og lagret dokumentrekkefølge |
 
 Separate tabeller hindrer at metadataoppslag utilsiktet leser megabyte med filinnhold. De gjør det også mulig å fjerne innholdsraden senere uten å miste metadata. Ulempen er en ekstra tabell og en transaksjon som må skrive begge radene.
 
@@ -213,11 +214,11 @@ Separate tabeller hindrer at metadataoppslag utilsiktet leser megabyte med filin
 - Metadataindeks på `(refusjon_id, opprettet_tidspunkt, id)` støtter listing. Innholdstabellens primærnøkkel støtter direkte oppslag.
 - Størrelsen beregnes fra faktiske bytes. Begrens størrelse fra 1 byte til backendens filgrense (foreslått 10 485 760 byte) i metadata, og test samsvar med innholdet. Databasen skal ikke håndheve frontendens lavere grense.
 - Sletting før innsending fjerner både metadata og innhold atomisk. Fremmednøkkelen til refusjon hindrer foreldreløse vedlegg; ikke legg til automatisk sletting av refusjoner.
-- Arkiveringsoppgaven inneholder referanser til alle vedleggene ved innsending, ikke nye kopier av filbytes. Fremmednøkler hindrer sletting av vedleggsmetadata som inngår i en oppgave. Senere fjerning av filinnhold krever bekreftet arkivering.
-- Førsteversjonens oppgaver forblir `KLAR`. De har refusjons- og vedleggsreferanser, men ingen jobb henter eller behandler dem ennå. Lagret arkiv-PDF kommer i en senere migrasjon. Retry-felter, journalpost-id og behandlingsstatuser kommer med den senere jobben.
+- Journalføringsjobben inneholder referanser til alle vedleggene ved innsending, ikke nye kopier av filbytes. Fremmednøkler hindrer sletting av vedleggsmetadata som inngår i køen. Senere fjerning av filinnhold krever bekreftet arkivering.
+- Førsteversjonens journalføringsjobber forblir `KLAR`. De har refusjons- og vedleggsreferanser, men ingen bakgrunnsjobb henter eller behandler dem ennå. Lagret arkiv-PDF kommer i en senere migrasjon. Retry-felter, journalpost-id og behandlingsstatuser kommer med bakgrunnsjobben.
 - `ByteArray` og sensitive metadata skal ikke inngå i genererte `toString`-meldinger eller i loggede entiteter.
 
-Opprett nye Flyway-migrasjoner, foreslått `V64__vedlegg.sql` og `V65__arkiveringsoppgave.sql`, hvis numrene fortsatt er ledige ved implementering. Ingen eksisterende migrasjoner endres. SQL må fungere i PostgreSQL 16 og H2 i PostgreSQL-modus. Ingen JSON-kolonne for PDF-grunnlag er nødvendig.
+Opprett nye Flyway-migrasjoner, foreslått `V64__vedlegg.sql` og `V65__journalforingsjobb.sql`, hvis numrene fortsatt er ledige ved implementering. Ingen eksisterende migrasjoner endres. SQL må fungere i PostgreSQL 16 og H2 i PostgreSQL-modus. Ingen JSON-kolonne for PDF-grunnlag er nødvendig.
 
 ### Ressursbruk
 
@@ -234,7 +235,7 @@ Multipart kan skrive til midlertidig disk før controlleren kjører. Verifiser m
 - Gjenbruk issuer `tokenx` for arbeidsgiver og `aad` for saksbehandler. Ingen endring av eksisterende tokenvalidering eller caller-liste er nødvendig.
 - Kontroller refusjonstilgang på alle operasjoner. Vedleggs-id alene gir aldri tilgang. Diskresjonskodekontroll skal være den samme som for refusjonen.
 - Filinnhold og filnavn skal ikke finnes i applikasjonslogger, traces, feilsvar eller metrikklabler. Unngå logging av multipart-kroppen.
-- PDF-data og den senere lagrede arkiv-PDF-en inneholder blant annet navn, telefonnummer og kontonummer. Behandle disse som sensitive data på linje med vedleggene. Ikke logg PDF-generatorens forespørsel eller svar, og ikke eksponer oppgaver gjennom vedleggs-API-et.
+- PDF-data og den senere lagrede arkiv-PDF-en inneholder blant annet navn, telefonnummer og kontonummer. Behandle disse som sensitive data på linje med vedleggene. Ikke logg PDF-generatorens forespørsel eller svar, og ikke eksponer journalføringsjobber gjennom vedleggs-API-et.
 - Controllerne auditlogger manuelt med eksisterende `AuditLogger` og identitetsregler, basert på den tilgangskontrollerte refusjonen. Test at hendelsen sendes én gang per oppslag, også ved tom eller paginert liste. Ikke legg fødselsnummer i offentlig DTO eller kombiner dette med `@AuditLogging`.
 - Bruk parameteriserte databaseoperasjoner. Ikke bruk filnavnet i SQL eller shell-kommandoer.
 - Verifiser beskyttelse av database, backup og midlertidige filer i eksisterende plattformoppsett.
@@ -258,16 +259,16 @@ Gjenbruk eksisterende Nais-manifest og workflows.
 | Nivå | Hva som skal bevises |
 | --- | --- |
 | Enhet | PDF-signatur, tom fil, filnavn, eksakt størrelsesgrense, tiltakstypepredikat, krav om vedlegg og permanent endringsregel |
-| Service | Bare `OK` gir lagring; virus, timeout og skannefeil gir ingen rader; transaksjonsfeil etter metadata gir ingen delvis lagring; ingen oppgavefeil kan etterlate en innsendt refusjon av en vedleggstiltakstype uten oppgave |
+| Service | Bare `OK` gir lagring; virus, timeout og skannefeil gir ingen rader; transaksjonsfeil etter metadata gir ingen delvis lagring; feil ved kølagring kan ikke etterlate en innsendt refusjon av en vedleggstiltakstype uten journalføringsjobb |
 | MockMvc | Upload/list/delete, status og feilkode, begge issuere, feil rolle, manglende tilgang og diskresjonskode 6/7 |
 | Lesetilgang | Saksbehandler kan liste metadata både før og etter innsending med refusjonstilgang, uten krav om forhåndskontroll og uten nedlasting |
-| Database | Byte-for-byte round-trip, fremmednøkler, sletting, paginering og metadataoppslag uten filinnhold; én oppgave per refusjon og riktige dokumentreferanser |
+| Database | Byte-for-byte round-trip, fremmednøkler, sletting, paginering og metadataoppslag uten filinnhold; én journalføringsjobb per refusjon og riktige dokumentreferanser |
 | Samtidighet | Innsending mot pågående skann, sletting mot innsending, samtidige endringer og utdatert `sistEndret` |
 | Synkront svar | Ingen suksessrespons før skann og lagringscommit er ferdige; avvisning endrer ikke `sistEndret`; dummyflyten lagrer ingenting og oppdaterer ikke refusjonen |
 | Tiltakstypekontroll | Opplasting til andre tiltakstyper avvises før antivirus, lagring og endring av `sistEndret`. Ukjent refusjons-id kan ikke brukes til å omgå kravet om en eksisterende refusjon. Tiltakstype i klientdata gir ikke støtte |
 | Størrelsesmargin | Fil på frontendgrensen godtas med multipart-overhead; backendmarginen fungerer; én byte over backendens filgrense avvises; databasen og skanneren bruker backendgrensen |
 | Regresjon | Vanlig, null- og minusbeløpsinnsending låser; senere statuser åpner ikke; eksisterende refusjons-JSON og Kafka-payload er uendret |
-| Innsending | Inkluderingstilskudd uten vedlegg avvises, også null-/minusbeløp; med vedlegg får det én `KLAR`-oppgave med alle vedleggsreferanser; andre tiltakstyper beholder dagens oppførsel |
+| Innsending | Inkluderingstilskudd uten vedlegg avvises, også null-/minusbeløp; med vedlegg får det én journalføringsjobb i status `KLAR` med alle vedleggsreferanser; andre tiltakstyper beholder dagens oppførsel |
 | Arkiv-PDF | Relevant dokumentinnhold er stabilt før og etter senere status eller utbetaling, uten utbetalingsdato; lagret PDF gjenbrukes ved nye arkiveringsforsøk; førsteversjonen gjør ingen PDF- eller Dokarkiv-kall |
 | Audit og drift | Reell audit for metadataoppslag, også tom liste; ingen filnavn eller bytes i driftslogger; korrekte feilmetrikker og volum etter commit og sletting |
 | Ytelsesmetrikker | Svartid og faktisk opplastingsstørrelse registreres med korrekte enheter og uten identifikatorer som metrikklabler |
@@ -285,43 +286,43 @@ Lasttest samtidige filer på backendens maksimalstørrelse, langsom skanner, ful
 | Opplastingsresultat | Counter med faste verdier for vellykket opplasting, ugyldig fil, størrelsesavvisning, virus, skannefeil, lås, full kapasitet og lagringsfeil. Tell ett resultat per forsøk. Behold skannerens eksisterende metrikk separat. |
 | Svartid og filstørrelse | Histogrammer fra delleveranse 1. Svartid inkluderer validering, skann og lagringscommit. Filstørrelse måles i byte når den er kjent, ikke som null ved tidlig avvisning. |
 | Lagret filvolum | Periodisk databasesum for metadata som har en innholdsrad. Ikke hent filbytes eller summer samme databaseverdi over flere pods. Dummy-id-er teller ikke. |
-| Databasekapasitet | Fysisk diskbruk og ledig kapasitet, som også omfatter oppgaver og arkiv-PDF-er. `diskAutoresizeLimit: 60` setter en grense for automatisk vekst. |
-| Arkiveringskø | Antall `KLAR`-oppgaver og alder på eldste oppgave. Etter at jobben innføres: PDF-feil, arkiveringsfeil og manglende fremdrift. Ubehandlet kø er forventet i førsteversjonen. |
+| Databasekapasitet | Fysisk diskbruk og ledig kapasitet, som også omfatter journalføringsjobber og arkiv-PDF-er. `diskAutoresizeLimit: 60` setter en grense for automatisk vekst. |
+| Journalføringskø | Antall journalføringsjobber i status `KLAR` og alder på eldste køelement. Etter at bakgrunnsjobben innføres: PDF-feil, arkiveringsfeil og manglende fremdrift. Ubehandlet kø er forventet i førsteversjonen. |
 
 Metrikklabler skal ikke inneholde filnavn, refusjons-id eller brukeridentitet. Ingressavvisninger må følges i ingressmetrikker. Avtal alarmgrenser før produksjon, og bruk målingene til å vurdere kapasitet og filgrenser sammen med frontend, database, antivirus og ingress.
 
 ## Senere Dokarkiv-integrasjon
 
-Arkiveringsjobben følger [ADR-002](adr/ADR-002-asynkron-arkivering-av-refusjoner.md):
+Den planlagte bakgrunnsjobben følger [ADR-002](adr/ADR-002-asynkron-arkivering-av-refusjoner.md):
 
-1. Hente en avgrenset mengde klare oppgaver og sikre at flere pods ikke behandler samme oppgave samtidig. Gjenbruk Spring `@Scheduled` og ShedLock, supplert med varig oppgavestatus og håndtering av avbrutt behandling.
-2. Hente allerede lagret arkiv-PDF, eller generere den fra refusjonen uten utbetalingsdato hvis oppgaven ikke har en PDF ennå. Lagre dokumentet varig før Dokarkiv-kallet. Gjenbruk den lagrede PDF-en ved nye arkiveringsforsøk.
+1. Hente en avgrenset mengde klare journalføringsjobber og sikre at flere pods ikke behandler samme køelement samtidig. Gjenbruk Spring `@Scheduled` og ShedLock, supplert med varig behandlingsstatus og håndtering av avbrudd.
+2. Hente allerede lagret arkiv-PDF, eller generere den fra refusjonen uten utbetalingsdato hvis journalføringsjobben ikke har en PDF ennå. Lagre dokumentet varig før Dokarkiv-kallet. Gjenbruk den lagrede PDF-en ved nye arkiveringsforsøk.
 3. Sende refusjons-PDF-en og alle tilknyttede vedlegg samlet til Dokarkiv som én dokumentpakke. PDF-en gir kontekst for vedleggene.
 4. Lagre bekreftet arkiveringsresultat og journalpost-id. Ferdigstatus avklares sammen med ekstern oppgaveopprettelse.
 
-Dokarkiv-integrasjonen skal også opprette en ekstern sak/oppgave for etterkontroll. Mottaker, metadata, auth, tidspunkt, kvittering og ferdigstatus ved delvis suksess avklares i delleveranse 10. Tester må dekke avbrudd og nye forsøk uten duplikatarkivering eller duplikatoppgaver, også etter ekstern suksess før lokal kvittering er lagret.
+Dokarkiv-integrasjonen skal også opprette en ekstern etterkontrolloppgave. Mottaker, metadata, auth, tidspunkt, kvittering og ferdigstatus ved delvis suksess avklares i delleveranse 10. Tester må dekke avbrudd og nye forsøk uten duplikatarkivering eller duplikatoppgaver, også etter ekstern suksess før lokal kvittering er lagret.
 
 Etter bekreftet arkivering kan lokal kopi fjernes og filnavn, type, størrelse og journalpost-id beholdes. Kvitteringen må dekke PDF og alle vedlegg; journalpost-id alene er ikke tilstrekkelig. Oppbevarings- og sletteregler for vedlegg, arkiv-PDF og metadata avklares separat. Automatisk opprydding inngår ikke i førsteversjonen.
 
 ## Innføring, rollback og kontroll etter deploy
 
 1. Verifiser tiltakstypekontroll, filgrenser og skannekapasitet før testing i delt miljø, og upstream-sperren før deploy av uferdig funksjonalitet til prod.
-2. Legg til karakteriseringstester for innsendingsflytene før de berøres. Implementer nye migrasjoner, vedleggskrav og atomisk oppgaveopprettelse i avgrensede endringer.
+2. Legg til karakteriseringstester for innsendingsflytene før de berøres. Implementer nye migrasjoner, vedleggskrav og atomisk opprettelse av journalføringsjobb i avgrensede endringer.
 3. Bygg og test med CI-kommandoen. Verifiser i tillegg mot PostgreSQL og faktisk ClamAV med syntetiske data.
-4. Verifiser i dev at oppgavene blir liggende i `KLAR` med refusjons- og vedleggsreferanser, uten PDF. Labs bruker H2 og erstatter ikke PostgreSQL-kontrollen.
-5. Implementer og verifiser den senere jobben for PDF-generering og Dokarkiv-overføring. Test at oppgaver som allerede er opprettet kan behandles.
+4. Verifiser i dev at journalføringsjobbene blir liggende i `KLAR` med refusjons- og vedleggsreferanser, uten PDF. Labs bruker H2 og erstatter ikke PostgreSQL-kontrollen.
+5. Implementer og verifiser bakgrunnsjobben for PDF-generering og Dokarkiv-overføring. Test at eksisterende journalføringsjobber kan behandles.
 6. Full produksjonssetting skjer først når hele arkiveringsflyten er på plass. Frontend må håndtere metadata og låsing, forklare vedleggskravet og at brukeren må laste opp på nytt ved feil.
 
-Ved rollback beholdes vedlegg og oppgaver. Ikke dropp tabeller eller rediger migrasjoner. Stans berørte skriveoperasjoner før en versjon uten vedleggskrav, låsing eller oppgaveopprettelse tas i bruk. Behandlingsjobben kan stanses uten å slette køen.
+Ved rollback beholdes vedlegg og journalføringsjobber. Ikke dropp tabeller eller rediger migrasjoner. Stans berørte skriveoperasjoner før en versjon uten vedleggskrav, låsing eller kølagring tas i bruk. Bakgrunnsjobben kan stanses uten å slette køen.
 
 Kontroll etter deploy:
 
 - Last opp en syntetisk PDF og kontroller metadata og bytes i databasen.
 - Bekreft at avviste og feilskannede filer ikke gir lagrede rader.
 - Slett før innsending og kontroller at begge rader forsvinner og volumet oppdateres.
-- Bekreft at inkluderingstilskudd uten vedlegg ikke kan sendes inn og ikke gir oppgave.
-- Send inn med godkjent vedlegg og bekreft permanent sperre for opplasting og sletting, samt nøyaktig én `KLAR`-oppgave med refusjonsreferanse og alle vedleggsreferanser.
-- Bekreft at førsteversjonen ikke genererer PDF eller behandler oppgavene. Når PDF-delleveransen finnes, verifiser at utbetalingsdato utelates og lagret PDF gjenbrukes ved nye arkiveringsforsøk.
+- Bekreft at inkluderingstilskudd uten vedlegg ikke kan sendes inn og ikke gir journalføringsjobb.
+- Send inn med godkjent vedlegg og bekreft permanent sperre for opplasting og sletting, samt nøyaktig én journalføringsjobb i status `KLAR` med refusjonsreferanse og alle vedleggsreferanser.
+- Bekreft at førsteversjonen ikke genererer PDF eller behandler køen. Når PDF-delleveransen finnes, verifiser at utbetalingsdato utelates og lagret PDF gjenbrukes ved nye arkiveringsforsøk.
 - Bekreft metadataoppslag for begge roller før og etter innsending, og 403 ved manglende tilgang.
 - Kontroller at ingen nye endpoints kan returnere filinnhold.
 - Verifiser manuell tilgangsaudit og metrikker, og fravær av filnavn og bytes i applikasjonslogger og traces.

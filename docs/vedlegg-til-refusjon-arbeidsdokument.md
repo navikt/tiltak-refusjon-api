@@ -1,8 +1,8 @@
 # Vedlegg til refusjon
 
-Opprettet: 2026-12-04. Sist oppdatert: 2026-12-07.
+Opprettet: 2026-12-04. Sist oppdatert: 2026-12-09.
 
-Status: Arbeidsdokument. Arkitekturvalgene er dokumentert i [ADR-001](adr/ADR-001-mellomlagring-av-refusjonsvedlegg.md) og [ADR-002](adr/ADR-002-asynkron-arkivering-av-refusjoner.md). Tiltakstypebasert aktiveringssperre og eksakte filgrenser avventer gjennomgang. Delleveransene 9–11 må detaljeres før produksjonssetting.
+Status: Arbeidsdokument. Arkitekturvalgene er dokumentert i [ADR-001](adr/ADR-001-mellomlagring-av-refusjonsvedlegg.md) og [ADR-002](adr/ADR-002-asynkron-journalforing-med-databaseko.md). Tiltakstypebasert aktiveringssperre, eksakte filgrenser og revidert oppryddingsflyt avventer gjennomgang. Delleveransene 9–12 må detaljeres før produksjonssetting.
 
 ## Formål og avgrensning
 
@@ -45,7 +45,9 @@ Beløpsgrenser, utregning for inkluderingstilskudd og håndtering av feilutbetal
 | Skanning | Virus, skannefeil og timeout avviser filen uten lagring |
 | Nytt forsøk | Brukeren må laste opp filen på nytt ved feil |
 | Målinger | Feilede opplastinger og samlet lagret filvolum |
-| Fremtidig lagring | Dokarkiv; senere kan lokal kopi fjernes og metadata beholdes |
+| Journalføring | Refusjons-PDF og alle vedlegg sendes i ett samlet Dokarkiv-kall |
+| Opprydding etter journalføring | Slett mellomlagret filinnhold og arkiv-PDF etter bekreftet journalføring; behold metadata og journalpostreferanser |
+| Opprydding ved utgått refusjon | Prosessen som setter refusjonen til `UTGÅTT`, rydder mellomlagret filinnhold og beholder metadata |
 
 Eventuelle personvernhensyn som bør begrense saksbehandlers innsyn før innsending avklares senere på tvers av refusjonsløsningen. Inntil videre følger vedleggslisten eksisterende refusjonstilgang.
 
@@ -66,8 +68,9 @@ Tester og relevante metrikker følger hver batch. Nummereringen viser foreslått
 | 7 | Krav om minst ett vedlegg for vedleggstiltakstyper | Inkluderingstilskudd uten godkjent og lagret vedlegg avvises, også ved null-/minusbeløp. Øvrige tiltakstyper er uendret | 3 og 6 |
 | 8 | Databasekø og atomisk opprettelse av journalføringsjobb ved innsending | Én komplett journalføringsjobb i status `KLAR` med refusjons- og vedleggsreferanser. Feil ved opprettelse ruller tilbake innsending. Ingen behandling eller PDF-generering | 6 og 7 |
 | 9 | Generere og bevare arkiv-PDF ved behandling av journalføringsjobb | Eksisterende PDF-funksjonalitet gir riktig innhold uten utbetalingsdato. PDF lagres varig og gjenbrukes ved nye forsøk. Byggesteinen testes uten aktiv bakgrunnsjobb | 8 og verifisert PDF-støtte; utregning for inkluderingstilskudd håndteres i en egen oppgave |
-| 10 | Dokarkiv-integrasjon, samlet dokumentpakke og ekstern etterkontrolloppgave | Arkiv-PDF og vedlegg kan overføres samlet med korrekt metadata og kvittering. Opprettelse av ekstern etterkontrolloppgave er avklart og testet. Integrasjonen testes isolert uten aktiv bakgrunnsjobb | 8 og 9, samt avklart Dokarkiv-kontrakt, auth og ekstern oppgaveopprettelse |
+| 10 | Dokarkiv-integrasjon, samlet journalføringskall og ekstern etterkontrolloppgave | Ett journalføringskall sender PDF og alle vedlegg. Kvittering og håndtering av ukjent utfall er testet. Opprettelse av ekstern etterkontrolloppgave er avklart og testet, uten aktiv bakgrunnsjobb | 8 og 9, samt verifisert Dokarkiv-kontrakt, auth og ekstern oppgaveopprettelse |
 | 11 | Planlagt bakgrunnsjobb | Journalføringsjobber behandles med varig status, kontrollerte nye forsøk og duplikatbeskyttelse. Metrikker viser fremdrift og feil. Eksisterende køelementer kan behandles | 8–10 |
+| 12 | Opprydding av mellomlagret filinnhold | Innhold og arkiv-PDF slettes etter bekreftet journalføring. Prosessen som setter refusjonen til `UTGÅTT`, rydder mellomlagret filinnhold. Metadata beholdes; opprydding tåler nye forsøk | 2 og prosessen som setter `UTGÅTT` for utgåtte refusjoner; 10–11 for journalførte dokumenter |
 
 Delleveranse 1 svarer etter validering og skann med 200, dummy-id og foreslått `lagret: false`, uten `Location`. Dummy-id teller ikke som vedlegg ved innsending. Delleveranse 3 erstatter dette med ordinær 201-respons. Dummyflyten er bare for utvikling og testing.
 
@@ -77,7 +80,7 @@ Upstream-togglene hindrer opprettelse av inkluderingstilskuddsrefusjoner i prod 
 
 Opplasting og sletting kontrollerer endringsadgang fra starten. Delleveranse 6 legger til atomisk håndtering mot innsending. Delleveransene 1–8 kan testes i dev; produksjonsaktivering krever låsing, vedleggskrav, databasekø, behandling og fungerende frontend.
 
-Senere opprydding kan fjerne lokale filbytes og arkiv-PDF etter bekreftet arkivering, mens nødvendige metadata og journalpostreferanser beholdes.
+Opprydding er en egen, nødvendig delleveranse og beholder metadata. Dette skiller seg fra arbeidsgivers sletting av et utkastvedlegg, som fjerner både metadata og innhold. Den permanente låsen ved innsending sperrer arbeidsgivers endringer, ikke systemets opprydding etter bekreftet journalføring.
 
 ## Eksisterende kode som gjenbrukes
 
@@ -185,13 +188,15 @@ Gjenbruk `RefusjonTilPDFMapper` og PDF-klienten. Tester må bevise at senere sta
 
 `Utregning.from` returnerer i dag `null` for inkluderingstilskudd. Utregning håndteres separat, men samspillet med PDF-malen må avklares før arkivering.
 
-Lagre en vellykket generert PDF varig før Dokarkiv-kallet. Nye arkiveringsforsøk skal bruke samme bytes. Generering kan forsøkes igjen hvis ingen PDF er lagret, men en lagret PDF skal ikke erstattes. Dette kommer i delleveranse 9.
+Mellomlagre en vellykket generert PDF i databasen før Dokarkiv-kallet. Nye arkiveringsforsøk skal bruke samme bytes frem til bekreftet journalføring. Generering kan forsøkes igjen hvis ingen PDF er lagret, men en lagret PDF skal ikke erstattes under behandlingen. Dette kommer i delleveranse 9.
 
 ## Filopplasting og lagring i PostgreSQL
 
 ### Hvorfor vi beholder mellomlagring
 
-Dokarkivs slettemuligheter for ubrukte dokumentfiler er uavklart. Mellomlagring gir kontroll over sletting av utkastvedlegg og refusjoner som aldri sendes inn. Se begrunnelsen og alternativene i [ADR-001](adr/ADR-001-mellomlagring-av-refusjonsvedlegg.md).
+Ifølge teamet bak Dokarkiv er det separate filopplastings-API-et under utvikling. De planlegger automatisk sletting etter 30 dager av dokumentfiler som ikke er knyttet til et dokument. Refusjonsfrister kan utsettes til tre måneder. Direkte opplasting kan derfor kreve ny opplasting fra arbeidsgiver før innsending. Dette er planlagt API-oppførsel, ikke en verifisert garanti.
+
+Vi beholder mellomlagring og bruker i stedet et samlet journalføringskall etter innsending. Se [ADR-001](adr/ADR-001-mellomlagring-av-refusjonsvedlegg.md) for alternativer og begrunnelse.
 
 ### Mottak og binærlagring
 
@@ -214,7 +219,7 @@ Separate tabeller hindrer at metadataoppslag utilsiktet leser megabyte med filin
 - Metadataindeks på `(refusjon_id, opprettet_tidspunkt, id)` støtter listing. Innholdstabellens primærnøkkel støtter direkte oppslag.
 - Størrelsen beregnes fra faktiske bytes. Begrens størrelse fra 1 byte til backendens filgrense (foreslått 10 485 760 byte) i metadata, og test samsvar med innholdet. Databasen skal ikke håndheve frontendens lavere grense.
 - Sletting før innsending fjerner både metadata og innhold atomisk. Fremmednøkkelen til refusjon hindrer foreldreløse vedlegg; ikke legg til automatisk sletting av refusjoner.
-- Journalføringsjobben inneholder referanser til alle vedleggene ved innsending, ikke nye kopier av filbytes. Fremmednøkler hindrer sletting av vedleggsmetadata som inngår i køen. Senere fjerning av filinnhold krever bekreftet arkivering.
+- Journalføringsjobben inneholder referanser til alle vedleggene ved innsending, ikke nye kopier av filbytes. Fremmednøkler hindrer sletting av vedleggsmetadata som inngår i køen. Innholdsraden fjernes etter bekreftet journalføring eller ved utgått refusjon etter kontrollene i oppryddingsflyten.
 - Førsteversjonens journalføringsjobber forblir `KLAR`. De har refusjons- og vedleggsreferanser, men ingen bakgrunnsjobb henter eller behandler dem ennå. Lagret arkiv-PDF kommer i en senere migrasjon. Retry-felter, journalpost-id og behandlingsstatuser kommer med bakgrunnsjobben.
 - `ByteArray` og sensitive metadata skal ikke inngå i genererte `toString`-meldinger eller i loggede entiteter.
 
@@ -270,6 +275,8 @@ Gjenbruk eksisterende Nais-manifest og workflows.
 | Regresjon | Vanlig, null- og minusbeløpsinnsending låser; senere statuser åpner ikke; eksisterende refusjons-JSON og Kafka-payload er uendret |
 | Innsending | Inkluderingstilskudd uten vedlegg avvises, også null-/minusbeløp; med vedlegg får det én journalføringsjobb i status `KLAR` med alle vedleggsreferanser; andre tiltakstyper beholder dagens oppførsel |
 | Arkiv-PDF | Relevant dokumentinnhold er stabilt før og etter senere status eller utbetaling, uten utbetalingsdato; lagret PDF gjenbrukes ved nye arkiveringsforsøk; førsteversjonen gjør ingen PDF- eller Dokarkiv-kall |
+| Samlet journalføring | PDF og alle vedlegg inngår i samme kall; feil og timeout med ukjent utfall bevarer filinnhold; bekreftet journalføring registreres uten duplikater ved nye forsøk |
+| Opprydding | Bekreftet journalføring og prosessen som setter `UTGÅTT` gir sletting av filinnhold, ikke metadata; gjentatt opprydding er trygg; krasj etter journalføring før lokal lagring og etter lokal kvittering før sletting håndteres; uavklart journalføring beskyttes mot utilsiktet sletting |
 | Audit og drift | Reell audit for metadataoppslag, også tom liste; ingen filnavn eller bytes i driftslogger; korrekte feilmetrikker og volum etter commit og sletting |
 | Ytelsesmetrikker | Svartid og faktisk opplastingsstørrelse registreres med korrekte enheter og uten identifikatorer som metrikklabler |
 
@@ -288,21 +295,32 @@ Lasttest samtidige filer på backendens maksimalstørrelse, langsom skanner, ful
 | Lagret filvolum | Periodisk databasesum for metadata som har en innholdsrad. Ikke hent filbytes eller summer samme databaseverdi over flere pods. Dummy-id-er teller ikke. |
 | Databasekapasitet | Fysisk diskbruk og ledig kapasitet, som også omfatter journalføringsjobber og arkiv-PDF-er. `diskAutoresizeLimit: 60` setter en grense for automatisk vekst. |
 | Journalføringskø | Antall journalføringsjobber i status `KLAR` og alder på eldste køelement. Etter at bakgrunnsjobben innføres: PDF-feil, arkiveringsfeil og manglende fremdrift. Ubehandlet kø er forventet i førsteversjonen. |
+| Opprydding | Antall slettede innholdsrader og frigjorte filbytes, fordelt på bekreftet journalføring og utgått refusjon, samt feil og ventende opprydding. Slettede filbytes er ikke det samme som umiddelbart redusert fysisk databasevolum. |
 
 Metrikklabler skal ikke inneholde filnavn, refusjons-id eller brukeridentitet. Ingressavvisninger må følges i ingressmetrikker. Avtal alarmgrenser før produksjon, og bruk målingene til å vurdere kapasitet og filgrenser sammen med frontend, database, antivirus og ingress.
 
 ## Senere Dokarkiv-integrasjon
 
-Den planlagte bakgrunnsjobben følger [ADR-002](adr/ADR-002-asynkron-arkivering-av-refusjoner.md):
+Den planlagte bakgrunnsjobben følger [ADR-002](adr/ADR-002-asynkron-journalforing-med-databaseko.md):
 
 1. Hente en avgrenset mengde klare journalføringsjobber og sikre at flere pods ikke behandler samme køelement samtidig. Gjenbruk Spring `@Scheduled` og ShedLock, supplert med varig behandlingsstatus og håndtering av avbrudd.
 2. Hente allerede lagret arkiv-PDF, eller generere den fra refusjonen uten utbetalingsdato hvis journalføringsjobben ikke har en PDF ennå. Lagre dokumentet varig før Dokarkiv-kallet. Gjenbruk den lagrede PDF-en ved nye arkiveringsforsøk.
-3. Sende refusjons-PDF-en og alle tilknyttede vedlegg samlet til Dokarkiv som én dokumentpakke. PDF-en gir kontekst for vedleggene.
-4. Lagre bekreftet arkiveringsresultat og journalpost-id. Ferdigstatus avklares sammen med ekstern oppgaveopprettelse.
+3. Sende refusjons-PDF-en og alle tilknyttede vedlegg i ett samlet journalføringskall. Vi bruker ikke det separate filopplastings-API-et. Målet er én transaksjon i Dokarkiv; konkrete garantier og kvittering for hele dokumentpakken må verifiseres mot kontrakten.
+4. Lagre bekreftet journalføring og journalpost-id før opprydding. Ukjent utfall, for eksempel timeout etter at Dokarkiv kan ha mottatt dokumentene, må avklares eller håndteres uten duplikater. Innhold beholdes inntil journalføringen er bekreftet. Ferdigstatus avklares sammen med ekstern oppgaveopprettelse.
 
 Dokarkiv-integrasjonen skal også opprette en ekstern etterkontrolloppgave. Mottaker, metadata, auth, tidspunkt, kvittering og ferdigstatus ved delvis suksess avklares i delleveranse 10. Tester må dekke avbrudd og nye forsøk uten duplikatarkivering eller duplikatoppgaver, også etter ekstern suksess før lokal kvittering er lagret.
 
-Etter bekreftet arkivering kan lokal kopi fjernes og filnavn, type, størrelse og journalpost-id beholdes. Kvitteringen må dekke PDF og alle vedlegg; journalpost-id alene er ikke tilstrekkelig. Oppbevarings- og sletteregler for vedlegg, arkiv-PDF og metadata avklares separat. Automatisk opprydding inngår ikke i førsteversjonen.
+### Opprydding av mellomlagret filinnhold
+
+Opprydding inngår i delleveranse 12 og skal være på plass før produksjonsaktivering:
+
+- Etter bekreftet journalføring slettes mellomlagret vedleggsinnhold og arkiv-PDF. Kvitteringen må dekke PDF og alle vedlegg; journalpost-id alene er ikke tilstrekkelig. Filnavn, type, størrelse og journalpostreferanser beholdes.
+- Opprydding knyttes til prosessen som setter refusjonen til `UTGÅTT`. Denne prosessen rydder mellomlagret filinnhold og beholder metadata, fremfor at en separat oppryddingsjobb vurderer refusjonsfristen.
+- Dersom en utgått refusjon har en uavklart journalføringsjobb, skal opprydding ikke slette grunnlaget for journalføring før tilfellet er avklart. Samordne også med en opplasting som venter på skanneresultat.
+
+Ved opprydding etter journalføring må bekreftelsen og nødvendig lokal kvittering være lagret før filinnhold slettes. Opprydding må tåle omstart og gjentatte forsøk. Feil ved sletting skal kunne håndteres uten å journalføre på nytt. Ekstern etterkontrolloppgave kan ha separat fremdrift. Avklar hvilke metadata og referanser den krever, slik at opprettelsen ikke avhenger av filinnhold som allerede er slettet.
+
+Sletting av innhold endrer ikke lagret originalstørrelse i metadata. Volummetrikken teller bare vedlegg som fortsatt har innholdsrader. Bevarte metadata kan inneholde personopplysninger. Oppbevaring av metadata avklares separat.
 
 ## Innføring, rollback og kontroll etter deploy
 
@@ -310,8 +328,8 @@ Etter bekreftet arkivering kan lokal kopi fjernes og filnavn, type, størrelse o
 2. Legg til karakteriseringstester for innsendingsflytene før de berøres. Implementer nye migrasjoner, vedleggskrav og atomisk opprettelse av journalføringsjobb i avgrensede endringer.
 3. Bygg og test med CI-kommandoen. Verifiser i tillegg mot PostgreSQL og faktisk ClamAV med syntetiske data.
 4. Verifiser i dev at journalføringsjobbene blir liggende i `KLAR` med refusjons- og vedleggsreferanser, uten PDF. Labs bruker H2 og erstatter ikke PostgreSQL-kontrollen.
-5. Implementer og verifiser bakgrunnsjobben for PDF-generering og Dokarkiv-overføring. Test at eksisterende journalføringsjobber kan behandles.
-6. Full produksjonssetting skjer først når hele arkiveringsflyten er på plass. Frontend må håndtere metadata og låsing, forklare vedleggskravet og at brukeren må laste opp på nytt ved feil.
+5. Implementer og verifiser bakgrunnsjobben for PDF-generering og samlet journalføring, samt opprydding etter bekreftelse og ved utgått refusjon. Test at eksisterende journalføringsjobber kan behandles.
+6. Full produksjonssetting skjer først når journalføring og opprydding er på plass. Frontend må håndtere metadata og låsing, forklare vedleggskravet og at brukeren må laste opp på nytt ved feil.
 
 Ved rollback beholdes vedlegg og journalføringsjobber. Ikke dropp tabeller eller rediger migrasjoner. Stans berørte skriveoperasjoner før en versjon uten vedleggskrav, låsing eller kølagring tas i bruk. Bakgrunnsjobben kan stanses uten å slette køen.
 
@@ -328,11 +346,13 @@ Kontroll etter deploy:
 - Verifiser manuell tilgangsaudit og metrikker, og fravær av filnavn og bytes i applikasjonslogger og traces.
 - Bekreft at refusjoner av vedleggstiltakstype ikke opprettes i prod under delleveransene, og at andre tiltakstyper avvises uten antiviruskall eller lagring.
 - Kontroller målinger for svartid og filstørrelse med syntetiske filer av kjent størrelse.
+- Etter at opprydding er implementert, bekreft at journalført dokumentpakke ikke lenger har mellomlagret filinnhold, men beholder metadata og journalpostreferanser.
+- Verifiser at prosessen som setter refusjonen til `UTGÅTT`, rydder mellomlagret filinnhold og beholder metadata.
 
 ## Åpne avklaringer før arkivering og produksjon
 
 - Verifisere korrekt arkiv-PDF og stabilt relevant grunnlag etter innsending, uten utbetalingsdato. Utregning for inkluderingstilskudd håndteres i en egen oppgave.
-- Avklare dokumentert Dokarkiv-kontrakt, auth, nødvendige metadata og ekstern sak-/oppgaveopprettelse.
+- Verifisere Dokarkiv-kontrakten for samlet journalføringskall, auth, kvittering for hele dokumentpakken og ekstern etterkontrolloppgave.
 - Sikre nye forsøk uten duplikatarkivering eller duplikatopprettelse av ekstern oppgave, også ved delvis suksess og avbrudd.
-- Dokumentere når lokale dokumentkopier ikke lenger trengs, og hvordan oppbevaring og opprydding håndteres.
+- Detaljere opprydding etter bekreftet journalføring og i prosessen som setter `UTGÅTT`, inkludert håndtering av ukjent journalføringsutfall og ekstern etterkontrolloppgave. Avklare oppbevaring av bevarte metadata.
 - Verifisere kapasitet og den samlede brukerflyten før aktivering.

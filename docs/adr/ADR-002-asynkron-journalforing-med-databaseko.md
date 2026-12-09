@@ -2,6 +2,8 @@
 
 Dato: 2026-12-07.
 
+Sist oppdatert: 2026-12-09.
+
 Status: Godkjent arkitekturbeslutning. Integrasjonskontrakt og produksjonsaktivering avklares separat.
 
 Beslutningstakere: Team Tiltak.
@@ -26,9 +28,11 @@ En planlagt bakgrunnsjobb med `@Scheduled` henter journalføringsjobber fra køe
 
 Når en journalføringsjobb behandles, genererer bakgrunnsjobben refusjons-PDF fra refusjonens grunnlag, uten utbetalingstidspunkt. Vi lagrer ikke et separat snapshot av PDF-data ved innsending. Forutsetningen er at relevant grunnlag er stabilt etter innsending. Dette må bevises i tester før arkiv-PDF-en godkjennes.
 
-PDF-kopi av refusjonen lagres varig før Dokarkiv-kallet. Hvis arkiveringsjobben rekjøres gjenbruker vi PDF-kopien. PDF-feil før et dokument er lagret kan føre til nytt genereringsforsøk. Når refusjonen blir utbetalt genereres ikke ny PDF, og Dokarkiv skal ikke oppdateres.
+Arkiv-PDF-en mellomlagres i databasen før Dokarkiv-kallet og gjenbrukes ved nye forsøk. PDF-feil før et dokument er lagret kan føre til nytt genereringsforsøk. Når refusjonen blir utbetalt genereres ikke ny PDF, og Dokarkiv skal ikke oppdateres.
 
-Refusjons-PDF og alle refererte vedlegg sendes samlet som dokumentpakke. Journalpost-id og arkivkvittering lagres ved bekreftet arkivering. Eksterne kall skal ikke holde innsendingens transaksjon eller radlås åpen.
+Vi bruker Dokarkivs API for å sende refusjons-PDF og alle vedlegg i ett samlet journalføringskall, fremfor separat filopplasting og senere tilknytning. Målet er at Dokarkiv behandler dokumentpakken som én transaksjon. De konkrete garantiene verifiseres mot integrasjonskontrakten før implementering. Eksterne kall skal ikke holde innsendingens transaksjon eller radlås åpen.
+
+Etter bekreftet journalføring lagres journalpost-id og kvittering som dekker hele dokumentpakken. Deretter slettes mellomlagret filinnhold, inkludert arkiv-PDF-en, mens metadata og journalpostreferanser beholdes. Feil eller ukjent utfall gir ikke grunnlag for sletting. Timeout kan bety at journalføringen lyktes selv om svaret mangler; nye forsøk må fortsatt håndteres uten duplikater.
 
 ## Alternativer vurdert
 
@@ -50,10 +54,11 @@ Den senere Dokarkiv-integrasjonen skal også opprette en etterkontrolloppgave i 
 
 PDF-generering uten snapshot forutsetter stabilt grunnlag etter innsending. Testene og PDF-støtten for inkluderingstilskudd beskrives i [arbeidsdokumentet](../vedlegg-til-refusjon-arbeidsdokument.md).
 
-Etterkontroll blokkerer ikke utbetaling. Beløpsgrenser og vurdering av økonomisk risiko ligger utenfor denne beslutningen. Lokal oppbevaring og eventuell sletting av vedlegg og arkiv-PDF etter bekreftet arkivering må dokumenteres før produksjon.
+Etterkontroll blokkerer ikke utbetaling. Beløpsgrenser og vurdering av økonomisk risiko ligger utenfor denne beslutningen. Opprydding ved utgått refusjon følger [ADR-001](ADR-001-mellomlagring-av-refusjonsvedlegg.md). Oppryddingen må ikke slette filinnhold som trengs av en uavklart journalføringsjobb.
 
 ## Aksjonspunkter
 
 - [ ] Team Tiltak implementerer og tester atomisk opprettelse av journalføringsjobb og stabilt PDF-innhold.
-- [ ] Team Tiltak avklarer integrasjonskontrakt og tester avbrudd, nye forsøk og delvis suksess uten duplikater.
+- [ ] Team Tiltak verifiserer kontrakten for samlet journalføring og tester avbrudd, ukjent utfall og ekstern oppgaveopprettelse uten duplikater.
+- [ ] Team Tiltak tester sletting av mellomlagret filinnhold etter bekreftet journalføring, også ved krasj før lokal kvittering eller opprydding er fullført.
 - [ ] Team Tiltak verifiserer behandling av eksisterende journalføringsjobber og overvåking før produksjonsaktivering.

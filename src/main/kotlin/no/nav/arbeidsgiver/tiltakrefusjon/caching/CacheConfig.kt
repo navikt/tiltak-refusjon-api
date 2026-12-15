@@ -22,6 +22,7 @@ class CacheConfig {
             )
         ).forEach{
             cacheManager.registerCustomCache(it.name, Caffeine.newBuilder()
+                .recordStats()
                 .expireAfterWrite(it.ttl)
                 .maximumSize(it.maxSize.toLong())
                 .build())
